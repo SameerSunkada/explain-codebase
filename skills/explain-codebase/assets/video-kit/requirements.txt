@@ -1,0 +1,14 @@
+# Video kit dependencies. Python 3.12 recommended; install into a virtual environment.
+# Versions are the set the kit was built and tested with. No LaTeX is needed.
+manim==0.22.1
+kokoro-onnx==0.6.1
+misaki==0.9.4
+num2words==0.5.14
+spacy==3.8.18
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
+soundfile==0.14.0
+imageio-ffmpeg==0.8.2
+pygments==2.21.0
+# After installing: python -m spacy download en_core_web_sm
+# Optional, for `qa.py asr` (mispronunciation check): faster-whisper==1.2.1
