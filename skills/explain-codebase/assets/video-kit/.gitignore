@@ -1,0 +1,5 @@
+work/
+kokoro/
+__pycache__/
+*.concat.txt
+*.chapters.txt

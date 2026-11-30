@@ -17,7 +17,8 @@ Outlines for `README.md`, `DETAILED_EXPLANATION.md` and `STUDY_GUIDE.md`, and wh
 <repo-name>-explained/
 ├── README.md                  start here
 ├── DETAILED_EXPLANATION.md    the full explanation
-└── STUDY_GUIDE.md             code map, concept map, reading order
+├── STUDY_GUIDE.md             code map, concept map, reading order
+└── video/                     optional: the narrated video and its source (see video.md)
 ```
 
 If the user also wants the repository alongside (for offline reading), it can sit inside as `<repo-name>/`, and links then start with `<repo-name>/`.
@@ -58,6 +59,7 @@ Snapshot: `<owner>/<repo>` at commit `<short-hash>` (<date>). Line numbers match
 |---|---|
 | Understand the project properly | DETAILED_EXPLANATION.md |
 | Find where something lives in the code | STUDY_GUIDE.md |
+| Watch it (only if a video was made) | video/<name>.mp4, with CHAPTERS.md mapping timestamps to sections |
 | Read the code | <link to the repository or local checkout> |
 
 ## What's in this folder

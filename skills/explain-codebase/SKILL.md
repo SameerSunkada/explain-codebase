@@ -1,8 +1,8 @@
 ---
 name: explain-codebase
-description: Explains a software repository in depth for someone new to it, producing linked Markdown documents with architecture diagrams (C4-style Mermaid), the end-to-end flow, each major component traced to real code with file and line references, the concepts a reader needs to learn, features, design decisions and trade-offs, a worked example, a glossary and exercises, all checked against the source. Use whenever someone wants to understand, learn, onboard onto, document or teach a codebase or GitHub repository, for example "explain this repo", "how does this project work", "walk me through the architecture", "I'm new to this codebase", "write onboarding docs" or "make a study guide for this project", even if they never say "explain". Not for explaining a single function or snippet, or for reviewing code for bugs.
+description: Explains a software repository in depth for someone new to it, producing linked Markdown documents with architecture diagrams (C4-style Mermaid), the end-to-end flow, each major component traced to real code with file and line references, the concepts a reader needs to learn, features, design decisions and trade-offs, a worked example, a glossary and exercises, all checked against the source, plus an optional narrated 3Blue1Brown-style video. Use whenever someone wants to understand, learn, onboard onto, document or teach a codebase or GitHub repository, for example "explain this repo", "how does this project work", "walk me through the architecture", "I'm new to this codebase", "write onboarding docs", "make a study guide for this project" or "make an explainer video of this codebase", even if they never say "explain". Not for explaining a single function or snippet, or for reviewing code for bugs.
 license: MIT
-compatibility: Needs file access and a shell. The bundled scripts need git and Python 3.11+ (standard library only). Works best in Claude Code.
+compatibility: Any coding agent that can read files and run shell commands (Claude Code, Codex, GitHub Copilot, Cursor, Gemini CLI, OpenCode and others). The bundled scripts need git and Python 3.11+ (standard library only). The optional narrated video needs Python 3.12 with Manim and an offline voice model, installed only if the user asks for it.
 ---
 
 # Explain a codebase
@@ -26,6 +26,7 @@ A folder of three linked Markdown documents (outlines in `references/templates.m
 | `README.md` | Start here: what to read for what, a map of the folder, an index of sections |
 | `DETAILED_EXPLANATION.md` | The full explanation, meant to be read top to bottom |
 | `STUDY_GUIDE.md` | The compact companion: section → files and lines, concept → code, reading order |
+| `video/` (optional, only if the user says yes) | A narrated, 3Blue1Brown-style video of the same explanation: animated diagrams, the real code highlighted as it's discussed, chapters and subtitles |
 
 These follow the Diátaxis split: the detailed explanation is *explanation* (understanding-oriented), the study guide is *reference* (look-up-oriented). Keep them apart. Mixing a lookup table into the narrative, or a long narrative into the reference, makes both worse.
 
@@ -46,10 +47,11 @@ Infer these from the request and the repository. Ask only what cannot be inferre
 - **Depth.** See the table above.
 - **Output folder.** Default: `<repo-name>-explained/` beside the repository. If the working directory *is* the repository, use `docs/explained/` inside it. Never modify the project's own files.
 - **Focus.** The whole repository, or one subsystem. For a monorepo or a very large repo, explain the top level and offer deep dives rather than spreading thin (see "Large repositories").
+- **Video.** Don't assume it. If the user asked for a video, confirm the length and voice when you settle the scope. Otherwise offer it once the documents are done (step 11). It needs large downloads and a long render, so nothing is installed without a clear yes.
 
 ## Workflow
 
-Copy this checklist into the task list and tick items off as they're done:
+Copy this checklist into your task list or notes and tick items off as they're done:
 
 ```
 - [ ] 1. Pin the snapshot (commit hash and date)
@@ -62,7 +64,10 @@ Copy this checklist into the task list and tick items off as they're done:
 - [ ] 8. Outline, then write the three documents
 - [ ] 9. Verify with scripts/check_refs.py; fix and rerun until clean
 - [ ] 10. Final read-through against the quality checklist; report back
+- [ ] 11. Offer the narrated video; make it only if the user says yes
 ```
+
+Paths like `scripts/repo_map.py` are relative to the folder containing this `SKILL.md`.
 
 ### 1. Pin the snapshot
 
@@ -70,7 +75,7 @@ Run `git -C <repo> log -1 --format="%H %cd" --date=short`. Line numbers are only
 
 ### 2. Recon
 
-Run `python scripts/repo_map.py <repo>` (the path is relative to this skill's folder). It prints a Markdown inventory: snapshot, languages, top-level layout, manifests and entry points, documentation, tests, largest source files, and git hotspots (the files changed most often, which are usually the core). Use it to decide where to read first. It is a starting map, not content for the output.
+Run `python <skill-folder>/scripts/repo_map.py <repo>`. It prints a Markdown inventory: snapshot, languages, top-level layout, manifests and entry points, documentation, tests, largest source files, and git hotspots (the files changed most often, which are usually the core). Use it to decide where to read first. It is a starting map, not content for the output.
 
 ### 3. Read the project's own words
 
@@ -121,6 +126,10 @@ Go through the quality checklist in `references/verification.md`. Then tell the 
 - what was verified (the checker's result) and what was not;
 - anything surprising found along the way, such as documentation that disagrees with the code, or numbers with weak evidence. Frame these as observations, not a code review.
 
+### 11. Optional: the narrated video
+
+Offer, in one short message, a narrated 3Blue1Brown-style video of the explanation. Say what it is, what it costs (about 1.3 GB of downloads and a long render), and ask for the length (short or full) and the voice (female or male, American or British). Wait for a clear yes. Then read `references/video.md` and follow it. It copies the ready-made kit in `assets/video-kit/` beside the documents, writes the narration and one scene per section, then renders, checks and assembles the video. If the user declines, or the environment can't install packages or run long jobs, stop here. In that case you can offer to write the narration and scenes for the user to render themselves.
+
 ## Large repositories
 
 Depth beats breadth. Explain the top level fully, then the two or three subsystems that matter most (rank them by entry points, hotspots and size from `repo_map.py`). List the rest in the codemap with one line each, and offer deep dives as follow-ups. If subagents are available and the repository is large, exploring independent subsystems in parallel works well: ask each for call chains with `path:line` evidence, and verify what they report before writing it down.
@@ -136,10 +145,12 @@ Read each one when its step comes up; none is needed up front.
 | `references/diagrams.md` | Before drawing any diagram: which diagram answers which question, Mermaid templates, pitfalls |
 | `references/templates.md` | Step 8: the outlines of the three documents and what each depth includes |
 | `references/verification.md` | Steps 9–10: the checker's findings, Mermaid validation, the quality checklist |
+| `references/video.md` | Step 11, only after the user says yes: the video's structure, narration writing, scene design, the kit's API, rendering and checks |
 
-## Scripts
+## Scripts and assets
 
-Both are standard-library Python 3.11+, are safe to run on any repository (they only read), and print `--help`.
+Both scripts are standard-library Python 3.11+, are safe to run on any repository (they only read), and print `--help`.
 
 - `scripts/repo_map.py <repo> [--hotspots N] [--max-commits N]` prints the recon inventory.
 - `scripts/check_refs.py <docs-folder-or-file> --repo <repo> [--strict]` verifies links, anchors, code references and quotes. It exits with 1 when there are errors (or warnings, with `--strict`).
+- `assets/video-kit/` is the video toolkit, used only in step 11. It covers the voice (`tts.py`), rendering (`render.py`), assembly (`build.py`) and checks (`qa.py`), with a working starter in `narration.py` and `scenes.py`.
