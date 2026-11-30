@@ -1,0 +1,12 @@
+{
+  "name": "explain-codebase",
+  "version": "1.0.0",
+  "description": "Explains any code repository in depth: architecture diagrams, the end-to-end flow, components traced to real code with file and line references, concepts to learn, features, design decisions, a worked example, glossary and exercises, verified against the source.",
+  "author": {
+    "name": "SameerSunkada"
+  },
+  "homepage": "https://github.com/SameerSunkada/explain-codebase",
+  "repository": "https://github.com/SameerSunkada/explain-codebase",
+  "license": "MIT",
+  "keywords": ["documentation", "onboarding", "architecture", "codebase", "learning", "diagrams", "mermaid"]
+}

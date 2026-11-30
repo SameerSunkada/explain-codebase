@@ -1,0 +1,50 @@
+[project]
+name = "explain-codebase-skill"
+version = "1.0.0"
+description = "A Claude skill that explains any code repository in depth, with diagrams, traced flows and verified code references."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []  # the bundled scripts use only the standard library
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+    "mypy>=1.11",
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["skills/explain-codebase/scripts"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "PTH", "RUF", "N", "PL"]
+ignore = [
+    "PLR0911", # several early returns read better than nested branches here
+    "PLR0912",
+    "PLR0913",
+    "PLR2004", # thresholds are named constants; the tests compare against literal counts
+    "RUF001",  # "…" and "→" in output strings are intentional
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["check_refs", "repo_map"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLC0415"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["skills/explain-codebase/scripts", "tests"]
+mypy_path = "skills/explain-codebase/scripts"
