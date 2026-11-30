@@ -1,0 +1,14 @@
+{
+  "name": "explain-codebase",
+  "owner": {
+    "name": "SameerSunkada"
+  },
+  "description": "A skill that turns any repository into an in-depth, verified explanation for newcomers.",
+  "plugins": [
+    {
+      "name": "explain-codebase",
+      "source": "./",
+      "description": "Explains any code repository in depth, with diagrams, traced flows, design decisions and verified code references."
+    }
+  ]
+}
