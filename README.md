@@ -1,21 +1,25 @@
 # explain-codebase
 
-A Claude skill that turns any code repository into an in-depth explanation a newcomer can actually learn from: architecture diagrams, the end-to-end flow, every major component traced to real code with file and line references, the concepts you need to learn, features, design decisions and their trade-offs, a worked example, a glossary and exercises. A checker script then verifies every link, code reference and quoted excerpt against the source.
+An [Agent Skill](https://agentskills.io/) that turns any code repository into an in-depth explanation a newcomer can actually learn from: architecture diagrams, the end-to-end flow, every major component traced to real code with file and line references, the concepts you need to learn, features, design decisions and their trade-offs, a worked example, a glossary and exercises. A checker verifies every link, code reference and quoted excerpt against the source. On request, it also makes a **narrated, 3Blue1Brown-style video** of the same explanation.
 
-Ask Claude *"explain this repo"* and you get a folder like this:
+It works with **any AI coding agent**: it's a plain folder in the open `SKILL.md` format, read natively by Claude Code, OpenAI Codex, GitHub Copilot, Cursor, Gemini CLI, OpenCode and many more. Agents without skill support can use it through a one-line prompt.
+
+Ask your agent *"explain this repo"* and you get:
 
 ```
 my-project-explained/
 ├── README.md                  start here: what to read for what
 ├── DETAILED_EXPLANATION.md    the full explanation, read top to bottom
-└── STUDY_GUIDE.md             the code map: section → files and lines, concept → code
+├── STUDY_GUIDE.md             the code map: section → files and lines, concept → code
+└── video/                     only if you say yes: the narrated video, chapters, subtitles
 ```
 
 ## Contents
 
-- [What makes the explanations good](#what-makes-the-explanations-good)
 - [Install](#install)
 - [Use it](#use-it)
+- [What makes the explanations good](#what-makes-the-explanations-good)
+- [The narrated video](#the-narrated-video)
 - [What it does, step by step](#what-it-does-step-by-step)
 - [The bundled scripts](#the-bundled-scripts)
 - [Tips](#tips)
@@ -24,70 +28,94 @@ my-project-explained/
 - [Research behind it](#research-behind-it)
 - [License](#license)
 
-## What makes the explanations good
-
-The skill writes the way a good teacher explains a codebase:
-
-- **Big picture first, then the code.** It finds the *spine*, the one function or flow that is the whole system in miniature. It shows that early, then zooms into each part, and every section says where that part sits in the spine ("you are here").
-- **Five beats for every component.** The question it answers → an intuition from a small example → the idea, properly named → the real code, with file and line → what it hands on to the next part.
-- **Diagrams that zoom in.** C4-style Mermaid diagrams (context → containers → components), plus sequence diagrams for traced flows, data models and state machines. Every box maps to a real path, and every arrow says what moves.
-- **Concepts tied to code.** Every concept points to where it lives in the code, and prerequisites are tiered: *must know first*, *learn as you go*, *nice to have*.
-- **Decisions with evidence.** Context → decision → consequences, linked to the ADR, comment, commit or test that records it. Rationale nobody wrote down is called unknown, not invented.
-- **Honest and verified.** Real numbers carry their source and denominator; invented ones are labelled *illustrative*; quoted code is checked against the file it cites.
-
 ## Install
 
-Pick one option.
+Pick whichever suits you. Each puts the folder `skills/explain-codebase` where your agent looks for skills.
 
-### Option 1: as a Claude Code plugin (easy to update)
+### One command, any agent (needs Node.js)
 
-Inside Claude Code:
+```bash
+npx skills add SameerSunkada/explain-codebase
+```
+
+The [`skills` CLI](https://github.com/vercel-labs/skills) asks which agents to install for. Add `-g` to install for all your projects rather than the current one, or `-a <agent>` to choose agents up front (for example `-a codex -a cursor`).
+
+### No Node? The Python installer
+
+```bash
+git clone https://github.com/SameerSunkada/explain-codebase.git
+cd explain-codebase
+python install.py
+```
+
+It finds the agents on your machine and copies the skill into the fewest folders that cover all of them. Several agents read each other's folders, so this avoids duplicate listings. Other options:
+
+```bash
+python install.py --list                     # agents, their skill folders, which were found
+python install.py --agent codex gemini       # only these agents
+python install.py --project ../my-app        # into one project, so the team gets it through git
+python install.py --uninstall                # remove it
+python install.py --dry-run                  # show what would happen
+```
+
+Run it again after `git pull` to update. It needs Python 3.11+ and nothing else.
+
+### By hand: copy one folder
+
+Copy `skills/explain-codebase` into the folder your agent reads:
+
+| Agent | For all your projects | For one project |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | `.claude/skills/` |
+| OpenAI Codex | `~/.codex/skills/` | `.agents/skills/` |
+| GitHub Copilot (VS Code, CLI) | `~/.copilot/skills/` | `.github/skills/` |
+| Cursor | `~/.agents/skills/` (also reads `~/.claude/skills/`) | `.agents/skills/` or `.cursor/skills/` |
+| Gemini CLI | `~/.gemini/skills/` | `.gemini/skills/` |
+| OpenCode | `~/.config/opencode/skills/` (also reads `~/.claude/skills/`, `~/.agents/skills/`) | `.opencode/skills/` |
+| Others | see your agent's docs for "Agent Skills" | `.agents/skills/` is the most widely read |
+
+macOS, Linux or WSL:
+
+```bash
+mkdir -p ~/.codex/skills && cp -r explain-codebase/skills/explain-codebase ~/.codex/skills/
+```
+
+Windows (PowerShell):
+
+```powershell
+Copy-Item -Recurse explain-codebase\skills\explain-codebase "$env:USERPROFILE\.codex\skills\"
+```
+
+Restart the agent, or reload its skills, to pick the skill up.
+
+### Claude Code plugin
 
 ```
 /plugin marketplace add SameerSunkada/explain-codebase
 /plugin install explain-codebase@explain-codebase
 ```
 
-Or from a terminal:
+### Claude app (claude.ai or desktop)
 
-```bash
-claude plugin marketplace add SameerSunkada/explain-codebase
-claude plugin install explain-codebase@explain-codebase
+Zip the `skills/explain-codebase` folder, so that `explain-codebase/SKILL.md` is inside the zip, and upload it where the app lets you add skills (Settings → Capabilities → Skills at the time of writing). The scripts need a shell with git and Python, so a coding agent gets the most out of it.
+
+### Any other agent
+
+If your agent doesn't support skills, point it at the instructions directly:
+
+```
+Read /path/to/explain-codebase/skills/explain-codebase/SKILL.md and follow it to explain this repository.
 ```
 
-### Option 2: as a personal skill (all your projects)
+Or add one line to the project's `AGENTS.md` (or your agent's rules file) so it applies every time:
 
-Copy the skill folder into your personal skills directory, `~/.claude/skills/`.
-
-macOS / Linux / WSL:
-
-```bash
-git clone https://github.com/SameerSunkada/explain-codebase.git
-mkdir -p ~/.claude/skills
-cp -r explain-codebase/skills/explain-codebase ~/.claude/skills/
 ```
-
-Windows (PowerShell):
-
-```powershell
-git clone https://github.com/SameerSunkada/explain-codebase.git
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\skills" | Out-Null
-Copy-Item -Recurse explain-codebase\skills\explain-codebase "$env:USERPROFILE\.claude\skills\"
+To explain this codebase, follow /path/to/explain-codebase/skills/explain-codebase/SKILL.md.
 ```
-
-To update later, `git pull` and copy again.
-
-### Option 3: for one project only (shared with your team through git)
-
-Copy `skills/explain-codebase` into the project's `.claude/skills/` folder and commit it.
-
-### Option 4: in the Claude app (claude.ai or desktop)
-
-Zip the `skills/explain-codebase` folder, so that `explain-codebase/SKILL.md` is inside the zip, and upload it where the app lets you add skills (Settings → Capabilities → Skills at the time of writing). Skills need code execution enabled there. The scripts need a shell with git and Python, so the skill works best in Claude Code.
 
 ## Use it
 
-Just ask. The skill triggers on requests about understanding a codebase:
+Just ask. Agents load the skill when a request matches:
 
 ```
 Explain this repo to me: https://github.com/fastapi/full-stack-fastapi-template
@@ -102,14 +130,10 @@ Write onboarding docs for this codebase, in depth, for new backend engineers.
 ```
 
 ```
-Give me a quick overview of the architecture of ~/code/my-cli, just the big picture.
+Make an explainer video of ./my-cli: short, with a British male voice.
 ```
 
-You can also call it directly: `/explain-codebase` when installed as a personal or project skill, or `/explain-codebase:explain-codebase` when installed as a plugin, followed by the repository and any preferences:
-
-```
-/explain-codebase ../payments-api, deep, focus on the webhook flow, output to ./payments-explained
-```
+To call it by name: `/explain-codebase` in Claude Code (`/explain-codebase:explain-codebase` as a plugin), `$explain-codebase` in Codex, or "use the explain-codebase skill" in any agent.
 
 Options you can state in plain words:
 
@@ -120,8 +144,30 @@ Options you can state in plain words:
 | Audience | e.g. "new backend engineers", "a data scientist new to Rust" | a developer new to the codebase |
 | Focus | the whole repository, or a subsystem or flow | whole repository |
 | Output folder | any path | `<repo-name>-explained/` beside the repository |
+| Video | yes or no; short (8–12 min) or full (25–45 min); female or male, American or British voice | not made unless you say yes |
 
 The skill never modifies the repository's own files. A URL is cloned with full history (`--filter=blob:none`), because commit history is one of the best sources for *why* things are the way they are.
+
+## What makes the explanations good
+
+The skill writes the way a good teacher explains a codebase:
+
+- **Big picture first, then the code.** It finds the *spine*, the one function or flow that is the whole system in miniature. It shows that early, then zooms into each part, and every section says where that part sits in the spine ("you are here").
+- **Five beats for every component.** The question it answers → an intuition from a small example → the idea, properly named → the real code, with file and line → what it hands on to the next part.
+- **Diagrams that zoom in.** C4-style Mermaid diagrams (context → containers → components), plus sequence diagrams for traced flows, data models and state machines. Every box maps to a real path, and every arrow says what moves.
+- **Concepts tied to code.** Every concept points to where it lives in the code, and prerequisites are tiered: *must know first*, *learn as you go*, *nice to have*.
+- **Decisions with evidence.** Context → decision → consequences, linked to the ADR, comment, commit or test that records it. Rationale nobody wrote down is called unknown, not invented.
+- **Honest and verified.** Real numbers carry their source and denominator; invented ones are labelled *illustrative*; quoted code is checked against the file it cites.
+
+## The narrated video
+
+Once the documents are done, the skill offers a video and makes it only if you say yes. It asks how long (short or full) and which voice.
+
+- **What you get:** a 3Blue1Brown-style MP4 with a calm, teacher-like offline voice. Diagrams build up as each sentence is spoken, and the real code from the repository appears with the line being discussed highlighted. A "you are here" view of the spine opens every chapter. It has chapter markers, soft English subtitles, an `.srt` file, and the full script.
+- **How:** [Manim](https://www.manim.community/) for the animation and [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) for the voice, both running locally, plus a ready-made kit in `skills/explain-codebase/assets/video-kit/`. The kit voices the narration sentence by sentence and records exact timings, so animations land on the words. It also renders in parallel, assembles the chapters, subtitles and loudness, and checks its own work: contact sheets for layout, and speech recognition to catch mispronounced names.
+- **What it costs:** about 1.3 GB of downloads (Python packages and a 340 MB voice model) and a long render, roughly an hour or more for a 30–40 minute video on a laptop. Python 3.12 is recommended.
+
+The kit works on its own too. See [its README](skills/explain-codebase/assets/video-kit/README.md).
 
 ## What it does, step by step
 
@@ -135,10 +181,11 @@ The skill never modifies the repository's own files. A URL is cloned with full h
 8. **Writes** the explanation, then the study guide, then the README.
 9. **Verifies** with `check_refs.py`, fixing and rerunning until there are no errors.
 10. **Reviews** against a quality checklist and reports what was verified, what wasn't, and anything surprising.
+11. **Offers the video**, and makes it only if you say yes.
 
 ## The bundled scripts
 
-Both are read-only, use only the Python 3.11+ standard library, and work on their own too.
+The two scripts are read-only, use only the Python 3.11+ standard library, and work on their own too.
 
 **`repo_map.py`** prints a Markdown inventory of a repository:
 
@@ -170,40 +217,43 @@ It exits with 1 on errors, or on warnings too with `--strict`, so it can run in 
 - **Big repositories:** ask for `quick` first, then a deep dive into the part you care about. The skill explains the top level fully and the two or three most important subsystems in depth, and lists the rest.
 - **Keeping docs current:** rerun `check_refs.py` after the code changes. `bad-line`, `quote-mismatch` and `line-drift` show exactly which passages went stale.
 - **Sharing:** ask for commit-pinned permalinks instead of relative links if the documents will be read without a local checkout.
-- **Private repositories:** everything runs locally. Nothing is sent anywhere except what your Claude session itself reads.
+- **Private repositories:** the scripts and the video's voice run locally. Only what your agent itself reads goes to its model provider.
 - **Time:** a `standard` explanation of a mid-sized repository takes a while and a good number of tokens, because the skill reads real code instead of guessing from file names.
 
 ## Repository layout
 
 ```
 explain-codebase/
-├── .claude-plugin/
-│   ├── plugin.json              plugin manifest
-│   └── marketplace.json         lets this repo be added as a plugin marketplace
-├── skills/explain-codebase/     the skill itself (this is the folder you install)
-│   ├── SKILL.md                 workflow and principles
+├── skills/explain-codebase/          the skill itself: this folder is what gets installed
+│   ├── SKILL.md                      workflow and principles (open Agent Skills format)
 │   ├── references/
-│   │   ├── investigation.md     where to look, tracing flows, where the "why" hides
-│   │   ├── teaching.md          the five beats, worked examples, voice, and why it works
-│   │   ├── diagrams.md          which diagram for which question, Mermaid templates
-│   │   ├── templates.md         outlines of the three documents, depth levels
-│   │   └── verification.md      the checker's findings, quality checklist
-│   └── scripts/
-│       ├── repo_map.py          recon inventory
-│       └── check_refs.py        link, reference and quote verifier
-├── tests/                       pytest suite for the scripts
-└── pyproject.toml               dev tooling (ruff, mypy, pytest, hypothesis)
+│   │   ├── investigation.md          where to look, tracing flows, where the "why" hides
+│   │   ├── teaching.md               the five beats, worked examples, voice, and why it works
+│   │   ├── diagrams.md               which diagram for which question, Mermaid templates
+│   │   ├── templates.md              outlines of the documents, depth levels
+│   │   ├── verification.md           the checker's findings, quality checklist
+│   │   └── video.md                  the optional video: script writing, scene design, checks
+│   ├── scripts/
+│   │   ├── repo_map.py               recon inventory
+│   │   └── check_refs.py             link, reference and quote verifier
+│   └── assets/video-kit/             voice, Manim helpers, render, build and QA tools, starter
+├── install.py                        cross-agent installer (standard library only)
+├── .claude-plugin/                   Claude Code plugin and marketplace manifests
+├── AGENTS.md                         instructions for agents working on this repository
+├── tests/                            pytest suite
+└── pyproject.toml                    dev tooling (ruff, mypy, pytest, hypothesis)
 ```
 
 ## Development
 
 ```bash
-uv sync                          # dev tools only; the scripts need no dependencies
-uv run pytest                    # 79 tests, including property-based tests
+uv sync                          # dev tools only; the skill's scripts need no dependencies
+uv run pytest                    # unit and property-based tests for the scripts, kit and installer
 uv run ruff check . && uv run ruff format --check .
 uv run mypy                      # strict
-claude plugin validate .         # plugin and marketplace manifests
 ```
+
+The video kit's Manim and voice code is tested end to end by rendering its starter video. See the kit's README.
 
 ## Research behind it
 
@@ -215,10 +265,11 @@ The structure follows established work on documentation and program comprehensio
 - **ARCHITECTURE.md** by Alex Kladov (matklad): a codemap, invariants (often visible only as absences) and cross-cutting concerns ([matklad.github.io](https://matklad.github.io/2021/02/06/ARCHITECTURE.md.html)).
 - **Architecture decision records**, Michael Nygard: context, decision, status and consequences ([cognitect.com](https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions)).
 - **Program comprehension**: developers form top-down hypotheses and confirm them through *beacons* in the code (Brooks 1983; overviews in the [program comprehension literature](https://www.cs.kent.edu/~jmaletic/Prog-Comp/Papers/OBrien01.pdf)).
-- **Anthropic's skill authoring best practices**: concise `SKILL.md`, progressive disclosure through one level of reference files, scripts for deterministic steps, and validation loops ([docs](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)).
+- **3Blue1Brown's visual style**, through [Manim](https://www.manim.community/), the community edition of Grant Sanderson's animation engine: one idea on screen at a time, built up as it's spoken.
+- **The Agent Skills format** ([agentskills.io](https://agentskills.io/specification)) and skill authoring guidance from [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), [OpenAI Codex](https://developers.openai.com/codex/skills), [GitHub Copilot](https://code.visualstudio.com/docs/copilot/customization/agent-skills), [Cursor](https://cursor.com/docs/skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/) and [OpenCode](https://opencode.ai/docs/skills).
 
-It was first developed by hand on [VforVitorio/F1-StratLab](https://github.com/VforVitorio/F1-StratLab), a multi-agent Formula 1 strategy system, and then generalised into this skill.
+It was first developed by hand on [VforVitorio/F1-StratLab](https://github.com/VforVitorio/F1-StratLab), a multi-agent Formula 1 strategy system (written explanation plus a 42-minute narrated video), and then generalised into this skill.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The video kit's dependencies have their own licences: Manim (MIT), and Kokoro and kokoro-onnx (Apache-2.0).

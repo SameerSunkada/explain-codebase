@@ -1,16 +1,17 @@
 [project]
 name = "explain-codebase-skill"
-version = "1.0.0"
-description = "A Claude skill that explains any code repository in depth, with diagrams, traced flows and verified code references."
+version = "1.1.0"
+description = "An Agent Skill for any coding agent that explains a code repository in depth: diagrams, traced flows, verified code references, and an optional narrated video."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = []  # the bundled scripts use only the standard library
+dependencies = []  # the skill's scripts and the installer use only the standard library
 
 [dependency-groups]
 dev = [
     "hypothesis>=6.100",
     "mypy>=1.11",
+    "numpy>=2.0",  # type information for the video kit's audio code
     "pytest>=8.0",
     "ruff>=0.6",
 ]
@@ -20,8 +21,8 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["skills/explain-codebase/scripts"]
-addopts = "-q"
+pythonpath = [".", "skills/explain-codebase/scripts", "skills/explain-codebase/assets/video-kit"]
+addopts = "-q -p no:cacheprovider"
 
 [tool.ruff]
 line-length = 100
@@ -34,17 +35,43 @@ ignore = [
     "PLR0912",
     "PLR0913",
     "PLR2004", # thresholds are named constants; the tests compare against literal counts
-    "RUF001",  # "…" and "→" in output strings are intentional
+    "RUF001",  # "…", "→" and "·" in output strings are intentional
+    "RUF003",
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["check_refs", "repo_map"]
+known-first-party = [
+    "build", "check_refs", "explainer", "install", "narration", "qa", "render", "repo_map",
+    "speech", "tts",
+]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["PLC0415"]
+"tests/*" = ["PLC0415", "E501"]
+# Manim scene code: the star import is the point, T()/C() are the house text helpers, and
+# scene class names follow the S00_Name chapter convention.
+"skills/explain-codebase/assets/video-kit/explainer.py" = ["F403", "F405", "N802", "N812", "E501", "PLR0917"]
+"skills/explain-codebase/assets/video-kit/scenes.py" = ["F403", "F405", "N801", "E501"]
+# Heavy optional packages (Kokoro, faster-whisper, ffmpeg) load only in the command that uses them.
+"skills/explain-codebase/assets/video-kit/*.py" = ["PLC0415"]
 
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["skills/explain-codebase/scripts", "tests"]
-mypy_path = "skills/explain-codebase/scripts"
+files = [
+    "install.py",
+    "skills/explain-codebase/scripts",
+    "skills/explain-codebase/assets/video-kit/speech.py",
+    "skills/explain-codebase/assets/video-kit/tts.py",
+    "skills/explain-codebase/assets/video-kit/render.py",
+    "skills/explain-codebase/assets/video-kit/build.py",
+    "skills/explain-codebase/assets/video-kit/qa.py",
+    "skills/explain-codebase/assets/video-kit/narration.py",
+    "tests",
+]
+mypy_path = ["skills/explain-codebase/scripts", "skills/explain-codebase/assets/video-kit", "."]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+# Third-party packages without type information, used only by the video kit.
+module = ["kokoro_onnx", "misaki", "misaki.*", "soundfile", "faster_whisper", "imageio_ffmpeg", "manim", "pygments.*"]
+ignore_missing_imports = true
