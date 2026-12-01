@@ -1,6 +1,6 @@
 [project]
 name = "explain-codebase-skill"
-version = "1.1.0"
+version = "1.2.0"
 description = "An Agent Skill for any coding agent that explains a code repository in depth: diagrams, traced flows, verified code references, and an optional narrated video."
 readme = "README.md"
 license = "MIT"
@@ -41,8 +41,8 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = [
-    "build", "check_refs", "explainer", "install", "narration", "qa", "render", "repo_map",
-    "speech", "tts",
+    "build", "build_site", "check_refs", "code_graph", "explainer", "install", "mdlite",
+    "narration", "qa", "render", "repo_map", "speech", "tts",
 ]
 
 [tool.ruff.lint.per-file-ignores]

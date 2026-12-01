@@ -18,6 +18,7 @@ Outlines for `README.md`, `DETAILED_EXPLANATION.md` and `STUDY_GUIDE.md`, and wh
 ├── README.md                  start here
 ├── DETAILED_EXPLANATION.md    the full explanation
 ├── STUDY_GUIDE.md             code map, concept map, reading order
+├── index.html                 the HTML edition, built from the three by scripts/build_site.py
 └── video/                     optional: the narrated video and its source (see video.md)
 ```
 
@@ -57,6 +58,7 @@ Snapshot: `<owner>/<repo>` at commit `<short-hash>` (<date>). Line numbers match
 
 | If you want to… | Open |
 |---|---|
+| Read it all in a browser: search, clickable code, zoomable diagrams | index.html |
 | Understand the project properly | DETAILED_EXPLANATION.md |
 | Find where something lives in the code | STUDY_GUIDE.md |
 | Watch it (only if a video was made) | video/<name>.mp4, with CHAPTERS.md mapping timestamps to sections |
@@ -143,7 +145,8 @@ plain explanation (2–4 sentences), where it is used (link), what to read.
 Mark prerequisites as must know first / learn as you go / nice to have.
 
 ## Glossary
-Table of project and domain terms, each defined in one line.
+Table of project and domain terms, each defined in one line (`| Term | Meaning |`). Keep the
+heading's name: the HTML edition turns this table into hover definitions throughout the page.
 
 ## Explore it yourself
 - Reading order through the code (numbered, with links).
