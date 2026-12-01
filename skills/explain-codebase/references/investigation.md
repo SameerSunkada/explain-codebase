@@ -53,7 +53,7 @@ If several candidates exist, pick the one through which the most important featu
 
 - Group by responsibility. A folder called `utils/` is not a component; the five things inside it may belong to three different ones.
 - For each component, record its responsibility in one sentence, its main files, what it depends on, what depends on it, and its key types.
-- Find the real dependency direction by searching imports, not by trusting the folder tree. For example, search for `from app.db` or `import "app/db"` across the code to see who reaches the database layer.
+- Find the real dependency direction from imports, not from the folder tree. `scripts/code_graph.py summary <repo>` does this for Python, JavaScript/TypeScript, Go and Java/Kotlin: which modules use which, the core, the orchestrators, and cycles. `--focus <path> --depth N` (with `mermaid`) zooms into one component. For other languages, or to confirm one dependency, search: `from app.db` or `import "app/db"` across the code shows who reaches the database layer.
 - Note layering rules and where they are broken: breaks are often where the interesting history is.
 
 ## Tracing a flow

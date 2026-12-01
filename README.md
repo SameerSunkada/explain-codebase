@@ -1,6 +1,6 @@
 # explain-codebase
 
-An [Agent Skill](https://agentskills.io/) that turns any code repository into an in-depth explanation a newcomer can actually learn from: architecture diagrams, the end-to-end flow, every major component traced to real code with file and line references, the concepts you need to learn, features, design decisions and their trade-offs, a worked example, a glossary and exercises. A checker verifies every link, code reference and quoted excerpt against the source. On request, it also makes a **narrated, 3Blue1Brown-style video** of the same explanation.
+An [Agent Skill](https://agentskills.io/) that turns any code repository into an in-depth explanation a newcomer can actually learn from: architecture diagrams drawn from the real imports, the end-to-end flow, every major component traced to real code with file and line references, the concepts you need to learn, features, design decisions and their trade-offs, a worked example, a glossary and exercises. Checkers verify every link, code reference, quoted excerpt and diagram arrow against the source. Everything comes as Markdown **and as one interactive web page**, with search, clickable code, zoomable diagrams and hover definitions. On request, it also makes a **narrated, 3Blue1Brown-style video** of the same explanation.
 
 It works with **any AI coding agent**: it's a plain folder in the open `SKILL.md` format, read natively by Claude Code, OpenAI Codex, GitHub Copilot, Cursor, Gemini CLI, OpenCode and many more. Agents without skill support can use it through a one-line prompt.
 
@@ -11,6 +11,7 @@ my-project-explained/
 ├── README.md                  start here: what to read for what
 ├── DETAILED_EXPLANATION.md    the full explanation, read top to bottom
 ├── STUDY_GUIDE.md             the code map: section → files and lines, concept → code
+├── index.html                 the interactive edition of all three: open it in a browser
 └── video/                     only if you say yes: the narrated video, chapters, subtitles
 ```
 
@@ -19,6 +20,8 @@ my-project-explained/
 - [Install](#install)
 - [Use it](#use-it)
 - [What makes the explanations good](#what-makes-the-explanations-good)
+- [The interactive HTML edition](#the-interactive-html-edition)
+- [Diagrams drawn from the code](#diagrams-drawn-from-the-code)
 - [The narrated video](#the-narrated-video)
 - [What it does, step by step](#what-it-does-step-by-step)
 - [The bundled scripts](#the-bundled-scripts)
@@ -154,10 +157,43 @@ The skill writes the way a good teacher explains a codebase:
 
 - **Big picture first, then the code.** It finds the *spine*, the one function or flow that is the whole system in miniature. It shows that early, then zooms into each part, and every section says where that part sits in the spine ("you are here").
 - **Five beats for every component.** The question it answers → an intuition from a small example → the idea, properly named → the real code, with file and line → what it hands on to the next part.
-- **Diagrams that zoom in.** C4-style Mermaid diagrams (context → containers → components), plus sequence diagrams for traced flows, data models and state machines. Every box maps to a real path, and every arrow says what moves.
+- **Diagrams that zoom in, drawn from the code.** C4-style Mermaid diagrams (context → containers → components), plus sequence diagrams for traced flows, data models and state machines. Dependency diagrams start from the real imports, every box maps to a real path, every arrow says what moves, and a checker confirms each arrow against the code.
 - **Concepts tied to code.** Every concept points to where it lives in the code, and prerequisites are tiered: *must know first*, *learn as you go*, *nice to have*.
 - **Decisions with evidence.** Context → decision → consequences, linked to the ADR, comment, commit or test that records it. Rationale nobody wrote down is called unknown, not invented.
 - **Honest and verified.** Real numbers carry their source and denominator; invented ones are labelled *illustrative*; quoted code is checked against the file it cites.
+
+## The interactive HTML edition
+
+Every explanation also comes as `index.html`: all the documents in one page that opens straight from disk, with nothing to install.
+
+- **Code one click away.** Every `path:line` reference and code link opens the real lines in a side panel, highlighted, with the surrounding code. The cited code is embedded in the page, so this works without the repository. A "View online" link points to the same lines on GitHub or GitLab, pinned to the explained commit.
+- **Diagrams you can explore.** Mermaid diagrams are drawn in the page. Expand any of them to zoom and pan, and click a box to open the code it stands for.
+- **Find and follow.** A sidebar of every document and section highlights where you are. Full-text search opens with `/`, and links between documents jump within the page.
+- **Learn as you read.** Terms from the glossary are underlined, with their definition on hover. "Mark read" on each section fills a progress bar, remembered in your browser.
+- **Comfortable anywhere.** Light and dark themes, phone-sized layouts, and a clean print style. If a video was made, it's embedded with clickable chapters.
+
+The page's content is rendered in advance, so it works offline. Only two optional extras load from a CDN when online: Mermaid (draws the diagrams) and highlight.js (colours the code). Offline, diagrams show their source and code stays plain. You can build it for any folder of Markdown documents:
+
+```bash
+python skills/explain-codebase/scripts/build_site.py my-project-explained --repo my-project
+```
+
+## Diagrams drawn from the code
+
+Diagrams drawn from memory drift from the code, so the skill starts from the real imports. `code_graph.py` reads import statements in Python, JavaScript/TypeScript, Go and Java/Kotlin. It never runs the code.
+
+```bash
+python skills/explain-codebase/scripts/code_graph.py summary my-project            # who depends on whom, core, cycles
+python skills/explain-codebase/scripts/code_graph.py mermaid my-project            # a diagram of the main modules
+python skills/explain-codebase/scripts/code_graph.py mermaid my-project --focus src/api --depth 3   # inside one part
+python skills/explain-codebase/scripts/code_graph.py verify my-project-explained --repo my-project  # check drawn diagrams
+```
+
+- **Summary:** each module with how many others use it and how many it uses, the most imported names, the core (most depended on), the orchestrators, entry points and import cycles.
+- **Mermaid:** the architecture first (modules others depend on), then the declared entry points in rounded boxes. Arrows go from importer to imported and are labelled with what flows: the imported functions and classes. Long shared prefixes are shortened, with each box's full path kept in a `%% id: path` comment.
+- **Verify:** every flowchart box mapped to a path (in its label or a `%% id: path` comment) must exist, and every arrow between two mapped boxes must match a real import. Reversed and unmatched arrows are flagged, and core modules that no diagram shows are noted.
+
+Tests are left out by default, because they import everything and hide the architecture (`--include-tests` brings them back). `--exclude legacy vendor` leaves out other folders.
 
 ## The narrated video
 
@@ -172,20 +208,21 @@ The kit works on its own too. See [its README](skills/explain-codebase/assets/vi
 ## What it does, step by step
 
 1. **Pins the snapshot**: the commit hash and date, because line numbers are only true for one commit.
-2. **Recon**: runs `repo_map.py` for languages, layout, manifests, entry points, docs, tests, the largest files and git hotspots.
+2. **Recon**: runs `repo_map.py` for languages, layout, manifests, entry points, docs, tests, the largest files and git hotspots, and `code_graph.py summary` for the module dependency structure.
 3. **Reads the project's own words**: README, docs, ADRs, manifests and CI workflows.
 4. **Finds the spine and the components**, grouping code by responsibility rather than by folder.
 5. **Traces one to three flows** hop by hop with `path:line`, which become the sequence diagrams and the worked example.
 6. **Mines decisions, invariants, features and real numbers** from ADRs, comments, `git log -S`, `git blame` and tests.
 7. **Lists the concepts** a newcomer needs, tiered by priority.
-8. **Writes** the explanation, then the study guide, then the README.
-9. **Verifies** with `check_refs.py`, fixing and rerunning until there are no errors.
-10. **Reviews** against a quality checklist and reports what was verified, what wasn't, and anything surprising.
-11. **Offers the video**, and makes it only if you say yes.
+8. **Writes** the explanation, then the study guide, then the README, drafting dependency diagrams with `code_graph.py mermaid`.
+9. **Verifies** with `check_refs.py` and `code_graph.py verify`, fixing and rerunning until there are no errors.
+10. **Builds the HTML edition** with `build_site.py`.
+11. **Reviews** against a quality checklist and reports what was verified, what wasn't, and anything surprising.
+12. **Offers the video**, and makes it only if you say yes.
 
 ## The bundled scripts
 
-The two scripts are read-only, use only the Python 3.11+ standard library, and work on their own too.
+The scripts are read-only, use only the Python 3.11+ standard library, and work on their own too. `code_graph.py` and `build_site.py` are described above.
 
 **`repo_map.py`** prints a Markdown inventory of a repository:
 
@@ -215,7 +252,7 @@ It exits with 1 on errors, or on warnings too with `--strict`, so it can run in 
 ## Tips
 
 - **Big repositories:** ask for `quick` first, then a deep dive into the part you care about. The skill explains the top level fully and the two or three most important subsystems in depth, and lists the rest.
-- **Keeping docs current:** rerun `check_refs.py` after the code changes. `bad-line`, `quote-mismatch` and `line-drift` show exactly which passages went stale.
+- **Keeping docs current:** rerun `check_refs.py` and `code_graph.py verify` after the code changes. `bad-line`, `quote-mismatch`, `line-drift` and `unverified-edge` show exactly which passages and arrows went stale. Then rebuild `index.html`.
 - **Sharing:** ask for commit-pinned permalinks instead of relative links if the documents will be read without a local checkout.
 - **Private repositories:** the scripts and the video's voice run locally. Only what your agent itself reads goes to its model provider.
 - **Time:** a `standard` explanation of a mid-sized repository takes a while and a good number of tokens, because the skill reads real code instead of guessing from file names.
@@ -229,14 +266,19 @@ explain-codebase/
 │   ├── references/
 │   │   ├── investigation.md          where to look, tracing flows, where the "why" hides
 │   │   ├── teaching.md               the five beats, worked examples, voice, and why it works
-│   │   ├── diagrams.md               which diagram for which question, Mermaid templates
+│   │   ├── diagrams.md               which diagram for which question, generating and checking them
 │   │   ├── templates.md              outlines of the documents, depth levels
-│   │   ├── verification.md           the checker's findings, quality checklist
+│   │   ├── verification.md           the checkers' findings, the HTML edition, quality checklist
 │   │   └── video.md                  the optional video: script writing, scene design, checks
 │   ├── scripts/
 │   │   ├── repo_map.py               recon inventory
-│   │   └── check_refs.py             link, reference and quote verifier
-│   └── assets/video-kit/             voice, Manim helpers, render, build and QA tools, starter
+│   │   ├── code_graph.py             module map, diagrams from imports, diagram checks
+│   │   ├── check_refs.py             link, reference and quote verifier
+│   │   ├── build_site.py             builds the interactive HTML edition
+│   │   └── mdlite.py                 the safe Markdown renderer build_site.py uses
+│   └── assets/
+│       ├── site/                     the HTML edition's template, styles and behaviour
+│       └── video-kit/                voice, Manim helpers, render, build and QA tools, starter
 ├── install.py                        cross-agent installer (standard library only)
 ├── .claude-plugin/                   Claude Code plugin and marketplace manifests
 ├── AGENTS.md                         instructions for agents working on this repository

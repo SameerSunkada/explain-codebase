@@ -361,10 +361,11 @@ def run_git(repo: Path, *args: str) -> str | None:
 
 
 def list_files(repo: Path) -> list[PurePosixPath]:
-    """Tracked files (honouring .gitignore), or a filtered walk when git is unavailable."""
-    listed = run_git(repo, "ls-files", "-z")
+    """Tracked files plus new files not ignored by .gitignore (work in progress counts), or a
+    filtered walk when git is unavailable."""
+    listed = run_git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     if listed is not None:
-        candidates = [PurePosixPath(p) for p in listed.split("\0") if p]
+        candidates = [PurePosixPath(p) for p in dict.fromkeys(listed.split("\0")) if p]
     else:
         candidates = list(_walk(repo))
     return [p for p in candidates if not is_skipped(p) and (repo / p).is_file()]
