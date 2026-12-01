@@ -71,7 +71,7 @@ def spoken(
     """A sentence as the voice should say it.
 
     Each rewrite replaces whole tokens only (so ``RAG`` never touches ``fragment``), longest
-    first (so ``F1 StratLab`` wins over ``F1``). Decimals are read digit by digit after the
+    first (so ``Fast API`` wins over ``API``). Decimals are read digit by digit after the
     point, which text-to-speech engines otherwise often read as a whole number.
     """
     text = shown(sentence)

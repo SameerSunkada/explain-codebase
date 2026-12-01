@@ -11,7 +11,7 @@ calls you can be sure of, not every call that happens at run time.
 usage:
   python call_graph.py <repo> --from FUNCTION [--depth 3] [--max-nodes 20]
                        [--style tree|sequence] [--callers]
-      FUNCTION is src/engine.py:run_race, src/engine.py:Engine.run, src/engine.py:120 (the
+      FUNCTION is src/engine.py:run_job, src/engine.py:Engine.run, src/engine.py:120 (the
       function around that line), src/main.py (its top-level code), or a unique name such as
       Engine.run. --callers draws what calls it instead of what it calls.
       --style spec writes a spec for diagram.py instead: a lane per file, numbered steps.
@@ -59,7 +59,7 @@ MODULE_CODE = "<module>"  # the name given to a file's top-level code
 SELF_NAMES = frozenset({"self", "cls"})
 OPTIONAL = frozenset({"Optional", "typing.Optional"})
 
-Key = tuple[str, str]  # (file, qualified name): "Engine.run", "run_race", "Engine", "<module>"
+Key = tuple[str, str]  # (file, qualified name): "Engine.run", "run_job", "Engine", "<module>"
 Kind = Literal["function", "class", "module"]
 FunctionNode = ast.FunctionDef | ast.AsyncFunctionDef
 

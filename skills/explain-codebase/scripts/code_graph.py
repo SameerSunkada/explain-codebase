@@ -845,8 +845,8 @@ def mermaid(
 class Flowchart:
     """Nodes (id -> label), edges (source id, target id, doc line) and explicit node paths.
 
-    ``paths`` come from comment lines such as ``%% n0: src/agents/pace_agent.py``, which map a
-    box with a friendly label ("Pace agent") to the code it stands for, so it can be checked.
+    ``paths`` come from comment lines such as ``%% n0: server/services/search.py``, which map a
+    box with a friendly label ("Search service") to the code it stands for, so it can be checked.
     """
 
     nodes: Mapping[str, str]

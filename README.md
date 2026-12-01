@@ -224,10 +224,10 @@ None of them runs the code. Tests are left out by default, because they import e
 Choose the tutor, or just say "teach me this repo" or "quiz me on this codebase", and the skill teaches instead of writing. It investigates the code first, turns it into a lesson plan of 5–9 subskills (the problem, the big picture, the spine, each major component, the main flow, the design decisions, working on it), runs a short diagnostic, and shows a skill map:
 
 ```
-F1 StratLab                               overall ██████░░░░ 58%
+Notes app                                 overall ██████░░░░ 58%
 ───────────────────────────────────────────────────────────────
-The big picture: six specialists    ██████░░░░  3/5  ← now
-The spine: run_strategy_orchestrator ████░░░░░░  2/5
+The big picture: web, API, worker   ██████░░░░  3/5  ← now
+The spine: create_note()            ████░░░░░░  2/5
 ```
 
 Then it asks one question at a time about the real code: predict what this test returns, find where a change belongs, trace a request, explain why the design chose this. It grades strictly against the code, re-tests earlier topics without warning, and finishes with an assessment. Say `hint`, `just tell me`, `show me the code`, `harder`, `show progress` or `save state` at any time; progress is saved to `tutor-progress.md`, so you can resume later with any agent.
@@ -354,8 +354,6 @@ The structure follows established work on documentation and program comprehensio
 - **Program comprehension**: developers form top-down hypotheses and confirm them through *beacons* in the code (Brooks 1983; overviews in the [program comprehension literature](https://www.cs.kent.edu/~jmaletic/Prog-Comp/Papers/OBrien01.pdf)).
 - **3Blue1Brown's visual style**, through [Manim](https://www.manim.community/), the community edition of Grant Sanderson's animation engine: one idea on screen at a time, built up as it's spoken.
 - **The Agent Skills format** ([agentskills.io](https://agentskills.io/specification)) and skill authoring guidance from [Anthropic](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), [OpenAI Codex](https://developers.openai.com/codex/skills), [GitHub Copilot](https://code.visualstudio.com/docs/copilot/customization/agent-skills), [Cursor](https://cursor.com/docs/skills), [Gemini CLI](https://geminicli.com/docs/cli/skills/) and [OpenCode](https://opencode.ai/docs/skills).
-
-It was first developed by hand on [VforVitorio/F1-StratLab](https://github.com/VforVitorio/F1-StratLab), a multi-agent Formula 1 strategy system (written explanation plus a 42-minute narrated video), and then generalised into this skill.
 
 ## License
 

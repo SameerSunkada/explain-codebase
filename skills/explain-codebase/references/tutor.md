@@ -52,21 +52,21 @@ Track each subskill on six levels:
 Show the map after every level change and whenever asked, as a fenced block, with bars made of `█` and `░`:
 
 ```
-F1 StratLab                               overall ██████░░░░ 58%
+Notes app                                 overall ██████░░░░ 58%
 ───────────────────────────────────────────────────────────────
-The problem: pit now or stay out?   ████████░░  4/5  alone
-The big picture: six specialists    ██████░░░░  3/5  ← now
-The spine: run_strategy_orchestrator ████░░░░░░  2/5
-Tyre model                          ██░░░░░░░░  1/5
-Monte Carlo decision                ░░░░░░░░░░  0/5
+The problem: notes you can find     ████████░░  4/5  alone
+The big picture: web, API, worker   ██████░░░░  3/5  ← now
+The spine: create_note()            ████░░░░░░  2/5
+Search index                        ██░░░░░░░░  1/5
+Reminder worker                     ░░░░░░░░░░  0/5
 ───────────────────────────────────────────────────────────────
 ```
 
 ## The teaching loop
 
 - **One question per message.** End the message with the question. No hints, sample answers or teaching after it.
-- **Wrong answer:** don't give the answer. Ask a narrower question that exposes the contradiction ("If the tyre model only sees one stint, how could it know about the next set of tyres?"). Explain directly only after two or three failed tries, then test the same idea again from another angle.
-- **Right answer:** sometimes push back ("Are you sure? What about a safety-car lap?"). A learner should be able to defend a correct answer.
+- **Wrong answer:** don't give the answer. Ask a narrower question that exposes the contradiction ("If the search index is only updated by the worker, how could a note show up in search the moment it's saved?"). Explain directly only after two or three failed tries, then test the same idea again from another angle.
+- **Right answer:** sometimes push back ("Are you sure? What about a note saved while the worker is down?"). A learner should be able to defend a correct answer.
 - **New material:** when something can't be worked out (a library's behaviour, a domain fact), explain it in a few sentences, show the code, and go back to questions.
 - **Show, don't summarise:** quote the real code (verbatim, with `path:line`) when a question is about it, and point at the diagram (`diagrams/<name>.svg`, or the HTML edition) when the question is about structure.
 - **Hands on, when tools allow:** ask the learner to run a test, a command or a short script, and judge the output they paste, not their description of it.
@@ -78,13 +78,13 @@ Mix these kinds; each should have an answer you can point to in the code.
 
 | Kind | Example |
 |---|---|
-| Predict | "This test calls `run_lap` with an empty stint. What does it return, and why?" |
-| Locate | "Where would you look to change how many futures the simulation tries?" (answer: `path:line`) |
-| Trace | "A lap arrives. Which three functions see it before the orchestrator, in order?" |
-| Explain why | "Why does the pace model return a range instead of one lap time?" |
-| Change impact | "If `_decide_agents_to_call` always returned every agent, what would get slower, and what would still be correct?" |
-| Find the flaw | "A teammate says the radio agent decides when to pit. What's wrong with that?" |
-| Compare | "The project uses a Monte Carlo simulation. What would a single best-guess calculation miss?" |
+| Predict | "This test calls `create_note` with an empty body. What does it return, and why?" |
+| Locate | "Where would you look to change how often reminders are retried?" (answer: `path:line`) |
+| Trace | "A note is saved. Which three functions see it before it reaches the database, in order?" |
+| Explain why | "Why is the search index updated by a background job instead of during the request?" |
+| Change impact | "If `should_remind` always returned true, what would get slower, and what would still be correct?" |
+| Find the flaw | "A teammate says the web UI writes notes straight to Postgres. What's wrong with that?" |
+| Compare | "Failed reminders are retried with exponential backoff. What would a fixed one-second retry get wrong?" |
 | Read the excerpt | Show 10–20 lines; ask what one line does or what would break if it were removed. |
 
 Check the answer key against the file before grading, every time: line numbers and behaviour drift.
@@ -94,7 +94,7 @@ Check the answer key against the file before grading, every time: line numbers a
 - **Levels are earned.** Raise a level only after two or more independent correct answers, at least one recalled unprompted (not straight after being told).
 - **Vague is not correct.** Probe until you know. Never credit the learner with an insight they didn't state.
 - **Level 5** needs an edge case or an adversarial question handled, and an explanation clear enough that you'd trust them to teach it.
-- **No flattery.** "Not quite: what happens to `laps_df` when the stint is empty?" helps more than "Great try!".
+- **No flattery.** "Not quite: what happens to `tags` when the body is empty?" helps more than "Great try!".
 
 ## Finish with an assessment
 
@@ -120,7 +120,7 @@ Updated: <date>
 
 | Subskill | Level | Evidence | Misconceptions seen |
 |---|---|---|---|
-| The big picture | 3/5 | traced a lap through 4 of 6 parts | thought the radio agent decides |
+| The big picture | 3/5 | traced a saved note through 3 of 4 parts | thought the web UI writes to the database |
 
 Covered: ... Next: ... Target level: 4
 ```

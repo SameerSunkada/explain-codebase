@@ -25,8 +25,8 @@ from speech import (
     ("text", "expected"),
     [
         ("One. Two? Three!", ["One.", "Two?", "Three!"]),
-        ("Pit or stay out?~ Now the trick.", ["Pit or stay out?~", "Now the trick."]),
-        ("It costs 3.58 seconds. Lap 7 matters.", ["It costs 3.58 seconds.", "Lap 7 matters."]),
+        ("Save now or later?~ Now the trick.", ["Save now or later?~", "Now the trick."]),
+        ("It costs 3.58 seconds. Step 7 matters.", ["It costs 3.58 seconds.", "Step 7 matters."]),
         ("e.g. this stays together.", ["e.g. this stays together."]),
         ("   ", []),
     ],
@@ -37,7 +37,7 @@ def test_sentences(text: str, expected: list[str]) -> None:
 
 @pytest.mark.parametrize(
     ("sentence", "expected"),
-    [("Stay out.~", "Stay out."), ("Why? ~", "Why?"), ("Plain.", "Plain.")],
+    [("Save it.~", "Save it."), ("Why? ~", "Why?"), ("Plain.", "Plain.")],
 )
 def test_shown_drops_the_beat_marker(sentence: str, expected: str) -> None:
     assert shown(sentence) == expected
@@ -57,9 +57,9 @@ def test_pause_after(sentence: str, seconds: float) -> None:
         ("FastAPI serves it.", [("FastAPI", "Fast A P I")], "Fast A P I serves it."),
         ("A RAG fragment.", [("RAG", "rag")], "A rag fragment."),
         (
-            "F1 StratLab and F1.",
-            [("F1", "F one"), ("F1 StratLab", "F one Strat Lab")],
-            "F one Strat Lab and F one.",
+            "Fast API and API.",
+            [("API", "A P I"), ("Fast API", "Fast A P I")],
+            "Fast A P I and A P I.",
         ),
         ("Off by 0.4 seconds.", [], "Off by point four seconds."),
         ("Gap of 3.58 s.~", [], "Gap of 3 point five eight s."),

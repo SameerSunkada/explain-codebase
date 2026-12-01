@@ -370,7 +370,7 @@ def glossary(sources: Sequence[str]) -> list[tuple[str, str]]:
 
 
 def parse_chapters(text: str) -> tuple[tuple[float, str], ...]:
-    """Chapters from lines like ``- `1:12` 1 · Why strategy is hard``."""
+    """Chapters from lines like ``- `1:12` 1 · Why search is hard``."""
     chapters = []
     for line in text.splitlines():
         match = CHAPTER_LINE.match(line)

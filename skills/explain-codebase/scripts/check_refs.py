@@ -242,7 +242,7 @@ def quote_match(
 
 
 def excerpt_head(quote: Sequence[str]) -> str | None:
-    """The start of an excerpt's first line up to ``(``, e.g. ``def run_lap``.
+    """The start of an excerpt's first line up to ``(``, e.g. ``def save_note``.
 
     Excerpts often cite the line a function starts on but reflow its signature or skip a
     long docstring, so the signature's head is the best way to place them.

@@ -28,7 +28,7 @@ If the environment can't run long jobs or install packages, offer to write `narr
 
 The same story as `DETAILED_EXPLANATION.md`, told aloud, one chapter per section:
 
-1. **Cold open (≈1 min):** a concrete, high-stakes moment from the worked example, posed as a question ("You have ten seconds. Pit or stay out?"), then a promise of what the viewer will understand by the end.
+1. **Cold open (≈1 min):** a concrete, high-stakes moment from the worked example, posed as a question ("You typed one word, and ten thousand notes became three. How?"), then a promise of what the viewer will understand by the end.
 2. **The problem**, from zero, with one simple picture.
 3. **The big picture and the spine:** the components, then the one function shown in full, layer by layer.
 4. **One chapter per component**, each in the five beats: question → intuition → idea → real code → handoff. Each opens with the spine and "you are here".
@@ -61,7 +61,7 @@ The short version keeps 1, 3, the two or three most important parts of 4, and 6.
 - Introduce the intuition before the name: describe what dropout *does*, then say "this is called dropout".
 - Signpost: "First…", "Now the interesting part.", "Back to our function."
 - Round numbers when speaking ("about four tenths of a second"); show the exact value on screen.
-- Never put symbols or raw identifiers in the narration (`→`, `%`, `/`, `run_strategy_orchestrator`). Say them in words ("run strategy orchestrator") and show the identifier on screen.
+- Never put symbols or raw identifiers in the narration (`→`, `%`, `/`, `rebuild_search_index`). Say them in words ("rebuild search index") and show the identifier on screen.
 - End a sentence with `~` to add a beat after a question or a key point.
 
 **Pace.** At the default speed (0.86) the voice speaks about 155 words a minute. Estimate a chapter's length with `speech.estimate_minutes(texts)` before voicing it. If the video is too long, cut sentences; don't raise the speed above about 0.95, which starts to sound rushed.
@@ -70,8 +70,8 @@ The short version keeps 1, 3, the two or three most important parts of 4, and 6.
 
 **Pronunciation.** Kokoro reads most English well, but not acronyms, product names, years, versions or non-English names:
 
-- `SPOKEN` respells for the voice only (subtitles keep the original): `("FastAPI", "Fast A P I")`, `("2025", "twenty twenty-five")`, `("Qdrant", "Quadrant")`, `("N25", "N twenty-five")`. Matching is by whole word, longest first. Decimals are read digit by digit automatically ("0.771" → "point seven seven one").
-- `LEXICON` sets phonemes (misaki IPA) for names that respelling can't fix: `{"Piastri": "piˈæstɹi"}`. `work/audio/phonemes.json` shows what the voice was given for every sentence.
+- `SPOKEN` respells for the voice only (subtitles keep the original): `("FastAPI", "Fast A P I")`, `("2025", "twenty twenty-five")`, `("Qdrant", "Quadrant")`, `("gRPC", "G R P C")`. Matching is by whole word, longest first. Decimals are read digit by digit automatically ("0.771" → "point seven seven one").
+- `LEXICON` sets phonemes (misaki IPA) for names that respelling can't fix: `{"Dijkstra": "dˈaɪkstɹə"}`. `work/audio/phonemes.json` shows what the voice was given for every sentence.
 - Then check by listening, and with `qa.py asr` (below).
 
 ## Design the scenes

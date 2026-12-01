@@ -23,11 +23,11 @@ The spec (JSON):
   {"title": "...", "caption": "...", "direction": "auto|right|down", "labels": "always|hover",
    "style": "clean|sketch", "arrows": "data|calls", "order": "auto|given",
    "lanes": [{"id": "ingest", "title": "Ingest", "note": "optional"}],
-   "nodes": [{"id": "loader", "title": "Lap loader", "text": "reads FastF1 sessions",
+   "nodes": [{"id": "loader", "title": "CSV loader", "text": "reads the uploaded files",
               "lane": "ingest", "kind": "component|store|external|actor|ui|queue|document",
               "path": "src/data/loader.py:40",
               "color": "blue|green|orange|purple|yellow|red|grey"}],
-   "edges": [{"from": "loader", "to": "model", "label": "laps", "step": 1, "runtime": false}],
+   "edges": [{"from": "loader", "to": "model", "label": "rows", "step": 1, "runtime": false}],
    "notes": ["optional footnotes"]}
 """
 
@@ -332,7 +332,7 @@ def text_width(text: str, size: float, style: Style, *, bold: bool = False) -> f
 
 
 def _pieces(word: str) -> list[str]:
-    """A long word split after path separators, so ``src/agents/pace.py`` wraps sensibly."""
+    """A long word split after path separators, so ``server/services/search.py`` wraps sensibly."""
     return [p for p in re.split(r"(?<=[/_.\-])", word) if p]
 
 

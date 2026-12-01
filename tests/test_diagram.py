@@ -128,9 +128,9 @@ def test_parse_spec_reads_everything() -> None:
 
 
 def test_wrap_breaks_long_paths_after_separators() -> None:
-    lines = wrap("src/agents/strategy_orchestrator.py", 12.5, "clean", 120)
+    lines = wrap("server/services/search_index_builder.py", 12.5, "clean", 120)
     assert len(lines) > 1
-    assert "".join(lines) == "src/agents/strategy_orchestrator.py"
+    assert "".join(lines) == "server/services/search_index_builder.py"
     assert all(line for line in lines)
     assert wrap("", 12, "clean", 100) == [""]
 

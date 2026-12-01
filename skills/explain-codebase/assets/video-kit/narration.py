@@ -71,5 +71,5 @@ SCENES = {
 
 # Respellings for the voice only; subtitles keep the written form. Whole words, longest first.
 SPOKEN = [("TTS", "T T S")]
-# Phonemes (Kokoro/misaki IPA) for names the voice still gets wrong, e.g. {"Piastri": "piˈæstɹi"}.
+# Phonemes (Kokoro/misaki IPA) for names the voice still gets wrong, e.g. {"Dijkstra": "dˈaɪkstɹə"}.
 LEXICON: dict[str, str] = {}

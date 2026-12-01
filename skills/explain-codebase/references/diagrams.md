@@ -18,10 +18,10 @@ How to draw diagrams that read like a good draw.io page or an Excalidraw sketch,
 
 A reader should understand a diagram in ten seconds, without reading the text around it. That takes what a person drawing in draw.io does by instinct, and what automatic layouts don't:
 
-- **Answer one question.** Put it in the sentence before the diagram ("What happens to a lap, from the data to the decision?") and in the diagram's caption.
+- **Answer one question.** Put it in the sentence before the diagram ("What happens when a note is saved?") and in the diagram's caption.
 - **Lanes tell the story.** Group boxes into 2–5 lanes, the stages of the story in reading order: inputs → processing → decision → output, or entry points → services → storage.
-- **Few boxes, plain names.** 5–9 boxes. The title is the word the text uses ("Pace model", not `src/agents/pace_agent.py`); one short line under it says what it does.
-- **Every arrow says what moves.** A noun of one to three words: "lap times", "SQL rows", "refund request". A dashed arrow is a runtime link (HTTP, queue, event, injection).
+- **Few boxes, plain names.** 5–9 boxes. The title is the word the text uses ("Notes service", not `server/services/notes.py`); one short line under it says what it does.
+- **Every arrow says what moves.** A noun of one to three words: "note text", "SQL rows", "refund request". A dashed arrow is a runtime link (HTTP, queue, event, injection).
 - **Number the main path.** When order matters, number the arrows of the main flow 1, 2, 3, and use the same numbers in the walkthrough below the diagram.
 - **Every box is real.** Each box maps to a file, folder, process, store or external system, through its `path`, so it can be checked and clicked.
 - **No decoration.** If removing a diagram loses nothing, remove it.
@@ -54,7 +54,7 @@ python scripts/diagram.py check <docs>/diagrams --repo <repo>                   
 1. **Start from the code.** `init` writes a spec drawn from the real imports: the most depended-on modules in lanes from the entry points to the foundation, arrows labelled with what is imported. `--focus <path>` draws one module and its direct relations; `--max-nodes` (default 9) and `--depth` work as in `code_graph.py`. For a flow, start from `call_graph.py` instead (below).
 2. **Curate it into the story.** Rename lanes to the stages of the story and boxes to the words the text uses; give each box a line saying what it does; merge or drop boxes that don't answer the diagram's question; relabel arrows with what moves; add the arrows imports can't show (runtime links, data handed over by a caller); number the main path. Keep each box's `path`.
 3. **Render.** `render` writes `<name>.svg`, `<name>.excalidraw` and `<name>.drawio` beside each `<name>.diagram.json`. `--style sketch` overrides the spec's style; `--formats svg` writes only the SVG.
-4. **Embed** the SVG in the Markdown: `![The pit wall, one lap at a time](diagrams/pipeline.svg)`. GitHub, GitLab and any Markdown viewer show it. The HTML edition puts the drawing itself in the page, so pointing at a box lights up its connections (and shows the labels of a crowded map), and clicking a box opens its code; it also offers the Excalidraw and draw.io files for editing.
+4. **Embed** the SVG in the Markdown: `![Saving a note, step by step](diagrams/save-note.svg)`. GitHub, GitLab and any Markdown viewer show it. The HTML edition puts the drawing itself in the page, so pointing at a box lights up its connections (and shows the labels of a crowded map), and clicking a box opens its code; it also offers the Excalidraw and draw.io files for editing.
 5. **Check** with `diagram.py check` (see [Checking diagrams](#checking-diagrams)).
 
 Keep the specs and the drawn files in `<docs>/diagrams/`. After changing a spec, render it again; the SVG is never edited by hand.
@@ -65,27 +65,32 @@ Keep the specs and the drawn files in `<docs>/diagrams/`. After changing a spec,
 
 ```json
 {
-  "title": "One lap through the pit wall",
-  "caption": "Every lap, four specialists answer one question each; the orchestrator decides.",
+  "title": "Saving a note",
+  "caption": "The API stores the note at once; a worker sends its reminder later.",
   "lanes": [
-    {"id": "lap", "title": "The lap", "note": "replayed from real data"},
-    {"id": "every", "title": "Every lap"},
-    {"id": "decide", "title": "Decide and explain"}
+    {"id": "browser", "title": "Browser"},
+    {"id": "api", "title": "API", "note": "server/"},
+    {"id": "later", "title": "Later", "note": "every minute"}
   ],
   "nodes": [
-    {"id": "state", "title": "Lap state", "text": "one dictionary per lap", "lane": "lap",
-     "path": "src/simulation/race_state_manager.py:733"},
-    {"id": "pace", "title": "Pace model", "text": "next lap time, with a range", "lane": "every",
-     "path": "src/agents/pace_agent.py"},
-    {"id": "orch", "title": "Orchestrator", "text": "500 futures × 4 moves", "lane": "decide",
-     "path": "src/agents/strategy_orchestrator.py:2480"},
-    {"id": "llm", "title": "Language model", "text": "writes the explanation", "lane": "decide",
+    {"id": "editor", "title": "Note editor", "text": "the form you type in", "lane": "browser",
+     "kind": "ui", "path": "web/src/NoteEditor.tsx"},
+    {"id": "routes", "title": "Notes routes", "text": "checks the request", "lane": "api",
+     "path": "server/routes/notes.py:42"},
+    {"id": "service", "title": "Notes service", "text": "applies the rules", "lane": "api",
+     "path": "server/services/notes.py"},
+    {"id": "db", "title": "Postgres", "text": "notes and tags", "lane": "api", "kind": "store"},
+    {"id": "worker", "title": "Reminder worker", "text": "sends due reminders", "lane": "later",
+     "path": "worker/reminders.py"},
+    {"id": "mail", "title": "Email service", "text": "SendGrid", "lane": "later",
      "kind": "external"}
   ],
   "edges": [
-    {"from": "state", "to": "pace", "label": "lap state", "step": 1, "via": "the orchestrator passes it"},
-    {"from": "pace", "to": "orch", "label": "lap-time range", "step": 2},
-    {"from": "orch", "to": "llm", "label": "scored moves", "step": 3, "runtime": true}
+    {"from": "editor", "to": "routes", "label": "POST /notes", "step": 1, "runtime": true},
+    {"from": "routes", "to": "service", "label": "note", "step": 2},
+    {"from": "service", "to": "db", "label": "INSERT", "step": 3, "runtime": true},
+    {"from": "service", "to": "worker", "label": "remind-at time", "via": "stored in Postgres"},
+    {"from": "worker", "to": "mail", "label": "reminder email", "runtime": true}
   ]
 }
 ```
@@ -99,7 +104,7 @@ Keep the specs and the drawn files in `<docs>/diagrams/`. After changing a spec,
 | `nodes[].color` | override the lane's colour: `blue`, `green`, `orange`, `purple`, `yellow`, `red`, `grey` |
 | `edges[].step` | a number in a blue badge: the order of the main flow |
 | `edges[].runtime` | dashed arrow: HTTP, queue, event, injection; not checked against imports |
-| `edges[].via` | who hands the data over when the two ends don't import each other ("the orchestrator passes it"); the check accepts it |
+| `edges[].via` | who hands the data over when the two ends don't import each other ("stored in Postgres", "the scheduler passes it"); the check accepts it |
 | `arrows` | `data` (default): arrows follow what flows, either direction of import counts. `calls`: arrows go from caller or importer to callee, as in a dependency map |
 | `direction` | `auto` (default: left to right up to four lanes, top to bottom beyond), `right`, `down` |
 | `labels` | `always` (default), or `hover` for crowded maps: labels appear for the box you point at in the HTML edition |
@@ -128,10 +133,10 @@ Before rendering, check the spec against this list. After rendering, open the SV
 
 ```
 python scripts/call_graph.py <repo> --list                     # busiest functions: spine candidates
-python scripts/call_graph.py <repo> --list orchestrator        # filter by path or name
-python scripts/call_graph.py <repo> --from engine.py:run_race --depth 2 --style spec > flow.diagram.json
-python scripts/call_graph.py <repo> --from Engine.run --style sequence   # a Mermaid sequence draft
-python scripts/call_graph.py <repo> --from tire_agent.py:predict --callers  # who calls it
+python scripts/call_graph.py <repo> --list service             # filter by path or name
+python scripts/call_graph.py <repo> --from notes.py:create_note --depth 2 --style spec > save-note.diagram.json
+python scripts/call_graph.py <repo> --from NoteService.save --style sequence   # a Mermaid draft
+python scripts/call_graph.py <repo> --from search.py:index_note --callers  # who calls it
 ```
 
 `--from` takes `path:function`, `path:Class.method`, `path:line` (the function around that line), a path alone (its top-level code), or a unique name. A path can be shortened to its end (`engine.py`) when only one file ends that way. `--hide TEXT...` leaves out helpers by name, `--classes` adds constructing data classes, `--max-nodes` (default 20) and `--depth` (default 3) bound the drawing.
@@ -172,7 +177,7 @@ Data models use `erDiagram` (`USER ||--o{ NOTE : writes`).
 
 `code_graph.py mermaid <repo>` still draws a module flowchart in Mermaid, when a drawn diagram is not wanted: arrows get heavier with more imports, boxes from the same folder share a border colour, each box says how many modules use it, labels are dropped past 20 arrows (`--labels all|none` overrides), and `--focus <path>` draws one module's own relations. Each box is mapped with a `%% id: path` comment; keep those comments when you rename boxes. A comment may carry a line (`%% f2: src/engine.py:120`), which the HTML edition opens.
 
-**Pitfalls.** Quote labels with parentheses, brackets, colons, semicolons or `#`: `run["run_lap()"]`. `end` is a reserved id. Ids are letters, digits and underscores. A `;` ends a sequence message early. Line breaks in labels are `<br/>`.
+**Pitfalls.** Quote labels with parentheses, brackets, colons, semicolons or `#`: `save["save_note()"]`. `end` is a reserved id. Ids are letters, digits and underscores. A `;` ends a sequence message early. Line breaks in labels are `<br/>`.
 
 ## Plain-text fallback
 

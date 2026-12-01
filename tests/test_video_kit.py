@@ -36,7 +36,7 @@ def test_plan_rejects_unknown_scenes() -> None:
 @pytest.mark.parametrize(
     ("script", "heard", "score", "diffs"),
     [
-        ("Pit now, or stay out?", "pit now or stay out", 1.0, []),
+        ("Save now, or later?", "save now or later", 1.0, []),
         ("Fast A P I serves it", "fast API serves it", 0.6, ["a p i → api"]),
     ],
 )

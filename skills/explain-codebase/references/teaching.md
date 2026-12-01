@@ -38,11 +38,11 @@ Pick one function or flow that contains the whole system in miniature, show it e
 
 Write every component (and every non-trivial concept) in this order:
 
-1. **The question.** What does this part answer or do, in one sentence a newcomer would ask? ("How long until the tyres are worn out?" beats "The tyre module.")
-2. **The intuition.** A small concrete picture or example, before any jargon. ("Think of the tyre as having a budget of how much slower it may get. Budget left ÷ spend per lap = laps left, like a fuel gauge.")
+1. **The question.** What does this part answer or do, in one sentence a newcomer would ask? ("How does search find a note among thousands in milliseconds?" beats "The search module.")
+2. **The intuition.** A small concrete picture or example, before any jargon. ("Think of the index at the back of a book: instead of reading every page, you look the word up and get the page numbers.")
 3. **The idea.** The proper concept, named and defined, with the formula or algorithm if there is one.
 4. **The code.** The real excerpt that implements it, with its file and line, then one or two sentences on what to notice. ("Note the padding is on the left only: that is what makes it causal.")
-5. **The handoff.** What this part produces and who consumes it next ("its three numbers become dice in the simulation, section 9"). This is the sentence that ties the parts together.
+5. **The handoff.** What this part produces and who consumes it next ("the matching note ids go to the ranking step, section 6"). This is the sentence that ties the parts together.
 
 End the component with a one-line takeaway if the section is long.
 
@@ -55,7 +55,7 @@ End the component with a one-line takeaway if the section is long.
 
 ## Analogies
 
-Map an analogy explicitly onto the code ("the head of strategy = the orchestrator, `orchestrator.py`"), use one analogy per idea, and say where it breaks down if the difference matters. Drop analogies that need more explaining than the thing itself.
+Map an analogy explicitly onto the code ("the librarian = the search service, `search.py`"), use one analogy per idea, and say where it breaks down if the difference matters. Drop analogies that need more explaining than the thing itself.
 
 ## Code excerpts
 

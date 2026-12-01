@@ -15,13 +15,13 @@ ENGINE = textwrap.dedent(
     import math
 
 
-    def run_lap(state, laps, profile="rich"):
-        laps = scope(laps, state)
-        if profile == "rich":
-            return rich(state, laps)
-        if profile == "no-llm":
-            return deterministic(state, laps)
-        raise ValueError(f"unknown profile {profile!r}")
+    def save_note(user, notes, mode="full"):
+        notes = scope(notes, user)
+        if mode == "full":
+            return full(user, notes)
+        if mode == "draft":
+            return draft(user, notes)
+        raise ValueError(f"unknown mode {mode!r}")
     """
 )
 
@@ -60,11 +60,11 @@ def check(docs: Path, repo: Path | None, body: str) -> list[tuple[Severity, str]
     ("heading", "expected"),
     [
         ("0. The whole project in two minutes", "0-the-whole-project-in-two-minutes"),
-        ("1. The problem: pit now, or stay out?", "1-the-problem-pit-now-or-stay-out"),
+        ("1. The problem: save now, or later?", "1-the-problem-save-now-or-later"),
         ("README.md", "readmemd"),
         ("DETAILED_EXPLANATION.md", "detailed_explanationmd"),
-        ("1 · Why strategy is hard", "1--why-strategy-is-hard"),
-        ("Using `run_lap()` safely", "using-run_lap-safely"),
+        ("1 · Why search is hard", "1--why-search-is-hard"),
+        ("Using `save_note()` safely", "using-save_note-safely"),
         ("See [the docs](https://example.com) now", "see-the-docs-now"),
         ("Diátaxis", "diátaxis"),
     ],
@@ -191,10 +191,10 @@ def test_verbatim_quote_with_elision_and_trailing_comment_passes(
         [`engine.py`](../repo/src/engine.py), line 4:
 
         ```python
-        def run_lap(state, laps, profile="rich"):
-            laps = scope(laps, state)   # narrow to one race
+        def save_note(user, notes, mode="full"):
+            notes = scope(notes, user)   # only this user's notes
             ...
-            raise ValueError(f"unknown profile {profile!r}")
+            raise ValueError(f"unknown mode {mode!r}")
         ```
         """
     assert check(docs, repo, body) == []
@@ -207,8 +207,8 @@ def test_paraphrased_quote_is_a_warning(layout: tuple[Path, Path]) -> None:
         From `src/engine.py:4`:
 
         ```python
-        def run_lap(state, laps, mode="fast"):
-            return compute_everything(state)
+        def save_note(user, notes, mode="quick"):
+            return store_everything(user)
         ```
         """
     assert check(docs, repo, body) == [(Severity.WARNING, "quote-mismatch")]
@@ -232,16 +232,16 @@ def test_quote_citing_a_def_above_a_long_docstring_is_not_drift(tmp_path: Path) 
     repo = tmp_path / "repo"
     repo.mkdir()
     source = [
-        "def build_state(",
-        "    lap, weather=None",
+        "def build_page(",
+        "    query, limit=None",
         "):",
         '    """',
         *(f"    doc line {i}" for i in range(60)),
         '    """',
-        "    rivals = get_rivals(lap)",
-        "    leader = rivals[0]",
-        "    gap = leader.gap",
-        "    return rivals, gap",
+        "    hits = search(query)",
+        "    best = hits[0]",
+        "    score = best.score",
+        "    return hits, score",
     ]
     (repo / "state.py").write_text("\n".join(source) + "\n", encoding="utf-8")
     docs = tmp_path / "docs"
@@ -252,11 +252,11 @@ def test_quote_citing_a_def_above_a_long_docstring_is_not_drift(tmp_path: Path) 
         [`state.py`](../repo/state.py), line 1:
 
         ```python
-        def build_state(lap, weather=None):
-            rivals = get_rivals(lap)
-            leader = rivals[0]
-            gap = leader.gap
-            return rivals, gap
+        def build_page(query, limit=None):
+            hits = search(query)
+            best = hits[0]
+            score = best.score
+            return hits, score
         ```
         """
     assert check(docs, repo, body) == []
@@ -270,8 +270,8 @@ def test_ip_addresses_are_not_code_references(layout: tuple[Path, Path]) -> None
 @pytest.mark.parametrize(
     ("quote", "expected"),
     [
-        (["", "def run_lap(state, laps,", "    x"], "def run_lap"),
-        (["...", "class TireOutput:"], "class TireOutput:"),
+        (["", "def save_note(user, notes,", "    x"], "def save_note"),
+        (["...", "class SearchResult:"], "class SearchResult:"),
         (["if x(y):"], None),
         ([], None),
     ],
