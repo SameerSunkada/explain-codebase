@@ -1,12 +1,26 @@
 {
   "name": "explain-codebase",
-  "version": "1.2.0",
-  "description": "Explains any code repository in depth: architecture diagrams, the end-to-end flow, components traced to real code with file and line references, concepts to learn, features, design decisions, a worked example, glossary and exercises, verified against the source. Optionally makes a narrated 3Blue1Brown-style video.",
+  "version": "1.3.0",
+  "description": "Explains any code repository in depth, in the formats you pick: detailed Markdown docs, an interactive HTML page, a Socratic tutor that teaches the codebase one question at a time, and a short or long narrated 3Blue1Brown-style video. Diagrams look like draw.io or Excalidraw pages (editable files included), drawn from the real imports and calls and checked against the code.",
   "author": {
     "name": "SameerSunkada"
   },
   "homepage": "https://github.com/SameerSunkada/explain-codebase",
   "repository": "https://github.com/SameerSunkada/explain-codebase",
   "license": "MIT",
-  "keywords": ["documentation", "onboarding", "architecture", "codebase", "learning", "diagrams", "mermaid", "manim", "video", "agent-skills"]
+  "keywords": [
+    "documentation",
+    "onboarding",
+    "architecture",
+    "codebase",
+    "learning",
+    "tutor",
+    "diagrams",
+    "drawio",
+    "excalidraw",
+    "mermaid",
+    "manim",
+    "video",
+    "agent-skills"
+  ]
 }

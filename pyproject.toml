@@ -1,7 +1,7 @@
 [project]
 name = "explain-codebase-skill"
-version = "1.2.0"
-description = "An Agent Skill for any coding agent that explains a code repository in depth: diagrams, traced flows, verified code references, and an optional narrated video."
+version = "1.3.0"
+description = "An Agent Skill for any coding agent that explains a code repository in depth: draw.io-style diagrams, traced flows, verified code references, as docs, an HTML page, a Socratic tutor or a narrated video."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -41,7 +41,7 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = [
-    "build", "build_site", "check_refs", "code_graph", "explainer", "install", "mdlite",
+    "build", "build_site", "call_graph", "check_refs", "code_graph", "diagram", "explainer", "install", "mdlite",
     "narration", "qa", "render", "repo_map", "speech", "tts",
 ]
 

@@ -18,7 +18,10 @@ Outlines for `README.md`, `DETAILED_EXPLANATION.md` and `STUDY_GUIDE.md`, and wh
 ├── README.md                  start here
 ├── DETAILED_EXPLANATION.md    the full explanation
 ├── STUDY_GUIDE.md             code map, concept map, reading order
+├── diagrams/                  <name>.diagram.json specs and what diagram.py draws from them:
+│                              <name>.svg (embedded in the docs), .excalidraw, .drawio
 ├── index.html                 the HTML edition, built from the three by scripts/build_site.py
+├── tutor-progress.md          only after a tutoring session: the skill map, to resume from
 └── video/                     optional: the narrated video and its source (see video.md)
 ```
 
@@ -58,7 +61,7 @@ Snapshot: `<owner>/<repo>` at commit `<short-hash>` (<date>). Line numbers match
 
 | If you want to… | Open |
 |---|---|
-| Read it all in a browser: search, clickable code, zoomable diagrams | index.html |
+| Read it all in a browser: search, clickable code, diagrams you can explore | index.html |
 | Understand the project properly | DETAILED_EXPLANATION.md |
 | Find where something lives in the code | STUDY_GUIDE.md |
 | Watch it (only if a video was made) | video/<name>.mp4, with CHAPTERS.md mapping timestamps to sections |
@@ -86,7 +89,8 @@ Who this is for, what it assumes, how it is organised (the five beats), and the 
 
 ## 0. The whole thing in two minutes
 - What it is, in two sentences.
-- The main diagram (containers, or the pipeline), with the stages labelled.
+- The big-picture diagram (drawn with diagram.py: lanes are the stages, the main path numbered):
+  `![<the question it answers>](diagrams/architecture.svg)`.
 - The spine: "If you remember one function, make it this one", with a link.
 - The one key idea that explains the design.
 
@@ -98,7 +102,7 @@ that meets it. This is where the reader's mental model starts.
 ## 2. The big picture
 - A team or factory analogy, only if it maps one-to-one onto components.
 - Component table: component | responsibility | main files | runs when | hands on.
-- System context and container diagrams.
+- System context and container diagrams (drawn with diagram.py; see diagrams.md).
 - The spine, quoted in full (trimmed), with a table: line/stage → what happens → section.
 - How components communicate (calls, queues, events, shared state) and why.
 
@@ -114,8 +118,10 @@ and who reads and writes each field.
 ### N.4 What it hands on
 
 ## Flows: what happens when …
-For each traced flow: a sequence diagram, then a numbered walkthrough table
-(step | `path:line` | what happens | data). Include an error path at standard depth or above.
+For each traced flow: a flow diagram with numbered steps (call_graph.py --style spec, curated,
+drawn with diagram.py) or a sequence diagram when the back-and-forth matters, then a walkthrough
+table using the same numbers (step | `path:line` | what happens | data). Include an error path at
+standard depth or above.
 
 ## Cross-cutting concerns
 Configuration, errors and retries, logging and observability, security and secrets,
