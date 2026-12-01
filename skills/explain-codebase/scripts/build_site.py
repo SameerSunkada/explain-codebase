@@ -42,7 +42,16 @@ from check_refs import (
     resolve_in_repo,
     resolve_permalink,
 )
-from code_graph import label_paths, parse_flowchart
+from code_graph import (
+    auto_depth,
+    build_graph,
+    cycles,
+    label_paths,
+    module_graph,
+    module_rows,
+    parse_flowchart,
+)
+from diagram import GENERATOR, layout, parse_spec, render_svg, split_path, starter_spec
 from repo_map import run_git, strip_credentials
 
 logger = logging.getLogger(__name__)
@@ -56,6 +65,9 @@ LINK_ONLY_LINES = 80  # a file linked without line numbers shows its first lines
 MAX_EMBED_CHARS = 6_000_000  # stop embedding code beyond this, so the page stays light
 MEDIA_SEARCH_DEPTH = 3
 MAX_FOLDER_FILES = 12  # files embedded for a diagram box that stands for a folder
+MAP_KEY = "architecture-map"
+MAP_MAX_NODES = 12  # past a dozen boxes a map stops being something you can take in
+MAP_MIN_EDGES = 2  # fewer arrows than this and the map has nothing to show
 LANGUAGES = {
     ".py": "python",
     ".pyi": "python",
@@ -252,7 +264,7 @@ def cite_diagram_nodes(text: str, repo: Path, citations: Citations) -> None:
             if target is None or not target.exists():
                 continue
             if target.is_file():
-                citations.add(target.relative_to(repo).as_posix())
+                citations.add(target.relative_to(repo).as_posix(), chart.lines.get(node_id))
             else:
                 inside = sorted(
                     p for p in target.iterdir() if p.is_file() and not p.name.startswith(".")
@@ -472,18 +484,175 @@ def video_section(video: Video) -> str:
     )
 
 
+MAP_PLACEHOLDER = "XDIAGRAM-ARCHITECTURE-MAP"
+SVG_IMG = re.compile(
+    r'(?:<p>\s*)?<img src="(?P<src>[^"]+\.svg)" alt="(?P<alt>[^"]*)"[^>]*>(?:\s*</p>)?'
+)
+SVG_SIZE = re.compile(r'<svg\b[^>]*\bwidth="(?P<w>[\d.]+)"')
+SVG_UID = re.compile(r'aria-labelledby="(?P<uid>[A-Za-z0-9_-]+)-t ')
+NODE_PATH = re.compile(r'class="xd-node"[^>]*\bdata-path="(?P<path>[^"]+)"')
+MIN_DIAGRAM_SCALE = 0.72  # below this a drawn diagram's text is too small: scroll sideways
+
+
+@dataclass(frozen=True, slots=True)
+class MapPage:
+    """The generated architecture map: its Markdown (with a placeholder) and its drawing."""
+
+    text: str
+    svg: str
+
+
+def architecture_map(repo: Path, docs: Path, commit: str | None) -> MapPage | None:
+    """A page with the module diagram drawn from imports, the modules table and the import
+    cycles; None when the code shows too few imports to be worth a page."""
+    graph = build_graph(repo)
+    mg = module_graph(graph, auto_depth(graph))
+    if len(mg.edges) < MAP_MIN_EDGES:
+        return None
+    spec = parse_spec(starter_spec(repo, max_nodes=MAP_MAX_NODES), MAP_KEY)
+    svg = render_svg(layout(spec), MAP_KEY)
+    base = posix_relpath(repo, docs)
+
+    def link(module: str) -> str:
+        return f"[`{module}`]({base}/{module})"
+
+    at = f" at commit `{commit[:7]}`" if commit else ""
+    lines = [
+        "# Architecture map",
+        "",
+        f"Drawn by `diagram.py` from the imports in the code{at}, not by hand. Lanes run from "
+        "the entry points (nothing imports them) to the foundation everything else uses; each "
+        "arrow is a real import, from the importer to what it imports. Point at a box to light "
+        "up what it is connected to and see what flows along each arrow; click it to open "
+        "its code.",
+        "",
+        "## Module diagram",
+        "",
+        MAP_PLACEHOLDER,
+        "",
+        "## Modules",
+        "",
+        f"{len(graph.files)} source files, grouped into {len(mg.sizes)} modules. "
+        "*Used by* counts the modules that import it; *uses*, the modules it imports.",
+        "",
+        "| Module | Files | Used by | Uses | Most imported from it |",
+        "|---|---|---|---|---|",
+    ]
+    for row in module_rows(mg):
+        top = ", ".join(f"`{n}`" for n in row.top_names) or "-"
+        lines.append(f"| {link(row.module)} | {row.files} | {row.used_by} | {row.uses} | {top} |")
+    loops = cycles(mg)
+    lines += ["", "## Import cycles", ""]
+    lines += [f"- {' ↔ '.join(link(m) for m in loop)}" for loop in loops] or [
+        "- None: the modules form a clean hierarchy at this level."
+    ]
+    return MapPage("\n".join(lines) + "\n", svg)
+
+
+def diagram_figure(svg: str, uid: str, edit_links: Sequence[tuple[str, str]] = ()) -> str:
+    """An inline drawn diagram, with unique ids, a readable minimum size and edit links."""
+    found = SVG_UID.search(svg)
+    if found:
+        old = found.group("uid")
+        # Every id the drawing defines (title, description, shadow, labels) and each use of it.
+        own_id = rf'(?<=["#\s]){re.escape(old)}-(?=(?:t|d|shadow|labels)[\s")])'
+        svg = re.sub(own_id, f"{uid}-", svg)
+    size = SVG_SIZE.search(svg)
+    if size:
+        width = float(size.group("w"))
+        style = f"max-width:{width:.0f}px;min-width:{width * MIN_DIAGRAM_SCALE:.0f}px"
+        svg = svg.replace("<svg ", f'<svg style="{style}" ', 1)
+    links = "".join(
+        f'<a class="button" href="{html.escape(href, quote=True)}" download>{html.escape(name)}</a>'
+        for name, href in edit_links
+    )
+    return (
+        f'<figure class="xdiagram"><div class="xd-scroll">{svg}</div>'
+        '<figcaption class="xd-tools"><span class="xd-hint">Point at a box to light up its '
+        "connections; click it to open its code.</span>"
+        f'{links}<button type="button" class="button xd-expand">Expand</button></figcaption>'
+        "</figure>"
+    )
+
+
+def inline_diagrams(
+    page_html: str, out_dir: Path, repo: Path | None, citations: Citations, key: str
+) -> str:
+    """Swap images of diagrams drawn by diagram.py for the SVG itself, so their boxes can be
+    pointed at and clicked, and offer the Excalidraw and draw.io files beside them."""
+    count = 0
+
+    def swap(m: re.Match[str]) -> str:
+        nonlocal count
+        source = (out_dir / unquote(m.group("src"))).resolve()
+        try:
+            svg = source.read_text(encoding="utf-8")
+        except OSError:
+            return m.group(0)
+        if GENERATOR not in svg[:2000]:
+            return m.group(0)
+        count += 1
+        if repo is not None:
+            cite_diagram_svg(svg, repo, citations)
+        edits = [
+            (name, posix_relpath(source.with_suffix(suffix), out_dir))
+            for name, suffix in (("Excalidraw", ".excalidraw"), ("draw.io", ".drawio"))
+            if source.with_suffix(suffix).is_file()
+        ]
+        return diagram_figure(svg, f"{key}-d{count}", edits)
+
+    return SVG_IMG.sub(swap, page_html)
+
+
+def cite_diagram_svg(svg: str, repo: Path, citations: Citations) -> None:
+    """Embed the code each box of a drawn diagram stands for."""
+    for m in NODE_PATH.finditer(svg):
+        path, line = split_path(html.unescape(m.group("path")))
+        target = repo / path
+        if target.is_file():
+            citations.add(path, line)
+        elif target.is_dir():
+            inside = sorted(
+                p for p in target.iterdir() if p.is_file() and not p.name.startswith(".")
+            )
+            for child in inside[:MAX_FOLDER_FILES]:
+                citations.add(child.relative_to(repo).as_posix())
+
+
 def build(
-    root: Path, repo: Path | None, out: Path, title: str | None, video_path: Path | None
+    root: Path,
+    repo: Path | None,
+    out: Path,
+    title: str | None,
+    video_path: Path | None,
+    *,
+    include_map: bool = True,
 ) -> dict[str, int]:
-    """Render the documents into one page; returns counts for the summary line."""
+    """Render the documents into one page; returns counts for the summary line.
+
+    With a repository (and ``include_map``), an "Architecture map" page drawn from the
+    code's imports follows the documents.
+    """
     documents = ordered_documents(root, repo)
     if not documents:
         raise FileNotFoundError(f"no Markdown documents in {root}")
     keys = {p.resolve(): doc_key(p) for p in documents}
     citations = Citations()
     sources = [p.read_text(encoding="utf-8", errors="replace") for p in documents]
+    info = snapshot(repo)
+    generated: list[tuple[Path, str]] = []
+    map_svg = ""
+    if repo is not None and include_map and MAP_KEY not in keys.values():
+        map_page = architecture_map(repo, root, info.get("commit"))
+        if map_page is not None:
+            virtual = (root / "ARCHITECTURE_MAP.generated.md").resolve()
+            keys[virtual] = MAP_KEY
+            generated.append((virtual, map_page.text))
+            map_svg = map_page.svg
+            cite_diagram_svg(map_svg, repo, citations)
     pages = []
-    for path, text in zip(documents, sources, strict=True):
+    drawn = 0
+    for path, text in [*zip(documents, sources, strict=True), *generated]:
         linker = Linker(path.resolve(), keys, repo, out.parent, citations)
         rendered = mdlite.render(
             anchor_line_mentions(text),
@@ -494,13 +663,16 @@ def build(
         first = next(
             (h.text for h in rendered.headings if h.level == 1), path.stem.replace("_", " ").title()
         )
-        pages.append(Page(linker.key, first, rendered.html, rendered.headings))
+        body = inline_diagrams(rendered.html, out.parent, repo, citations, linker.key)
+        drawn += body.count('<figure class="xdiagram">')
+        if linker.key == MAP_KEY and map_svg:
+            body = body.replace(f"<p>{MAP_PLACEHOLDER}</p>", diagram_figure(map_svg, MAP_KEY))
+        pages.append(Page(linker.key, first, body, rendered.headings))
         if repo is not None:
             cite_diagram_nodes(text, repo, citations)
     video = find_video(root, repo, out.parent, video_path)
     snippets = embed_code(repo, citations) if repo else {}
     terms = glossary(sources)
-    info = snapshot(repo)
     site_title = title or pages[0].title
     data = {
         "title": site_title,
@@ -542,6 +714,8 @@ def build(
         "citations": sum(len(v) for v in citations.ranges.values()),
         "terms": len(terms),
         "chapters": len(video.chapters) if video else 0,
+        "map": len(generated),
+        "drawn": drawn,
         "bytes": len(page.encode("utf-8")),
     }
 
@@ -561,6 +735,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--video", type=Path, help="the video to embed (default: the largest .mp4 found)"
     )
+    parser.add_argument(
+        "--no-map", action="store_true", help="leave out the architecture map drawn from imports"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
     if isinstance(sys.stdout, io.TextIOWrapper):
@@ -572,12 +749,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if repo is not None and not repo.is_dir():
         parser.error(f"not a folder: {repo}")
     out: Path = (args.out or root / "index.html").resolve()
-    counts = build(root, repo, out, args.title, args.video)
+    counts = build(root, repo, out, args.title, args.video, include_map=not args.no_map)
     sys.stdout.write(
         f"wrote {out} ({counts['bytes'] / 1e6:.1f} MB): {counts['documents']} documents, "
         f"{counts['sections']} sections, {counts['citations']} code citations across "
         f"{counts['files']} embedded files, {counts['terms']} glossary terms, "
-        f"{counts['chapters']} video chapters\n"
+        f"{counts['chapters']} video chapters, {counts['drawn']} drawn diagrams"
+        f"{', an architecture map' if counts['map'] else ''}\n"
     )
     return 0
 

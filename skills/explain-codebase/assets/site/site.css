@@ -261,6 +261,23 @@ pre:hover .copy-button, .copy-button:focus { opacity: 1; }
 .diagram svg .node.linked { cursor: pointer; }
 .diagram svg .node.linked:hover rect, .diagram svg .node.linked:hover path, .diagram svg .node.linked:hover polygon { stroke: var(--accent) !important; stroke-width: 2.5px !important; }
 
+/* drawn diagrams (diagram.py): white paper in both themes, like a draw.io page */
+.xdiagram { margin: 0 0 1.25rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.xd-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.xdiagram svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.xd-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--bg-raised); font-size: 12.5px; }
+.xd-hint { flex: 1 1 220px; color: var(--faint); }
+.xd .xd-node, .xd .xd-edge, .xd .xd-label { transition: opacity 0.15s ease; }
+.xd .xd-node { cursor: default; outline: none; }
+.xd .xd-node.linked { cursor: pointer; }
+.xd.xd-focus .xd-node:not(.hi):not(.near) { opacity: 0.28; }
+.xd.xd-focus .xd-edge:not(.hi), .xd.xd-focus .xd-label:not(.hi) { opacity: 0.08; }
+.xd .xd-edge.hi path { stroke: #e8590c !important; stroke-width: 2.6px !important; }
+.xd .xd-edge.hi polygon { fill: #e8590c !important; }
+.xd .xd-node.hi .xd-shape, .xd .xd-node:focus-visible .xd-shape { stroke: #e8590c !important; stroke-width: 3px !important; }
+.xd .xd-label.hi rect { stroke: #e8590c; stroke-width: 1px; }
+.lightbox-stage svg.xd { background: #fff; border-radius: 12px; }
+
 .lightbox { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg); }
 .lightbox[hidden] { display: none; }
 .lightbox-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }

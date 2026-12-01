@@ -44,10 +44,13 @@ Run it, fix, and rerun until it reports no errors. Then read every warning.
 ## Check the diagrams
 
 ```
+python scripts/diagram.py check <output-folder>/diagrams --repo <path-to-repository>
 python scripts/code_graph.py verify <output-folder> --repo <path-to-repository>
 ```
 
-It reads every flowchart, maps each box to a path (from its label or a `%% id: path` comment) and checks that the path exists and that each arrow between two mapped boxes matches a real import. `diagrams.md` explains the findings (`missing-node-path`, `reversed-edge`, `unverified-edge`) and the notes about core modules no diagram shows. Fix the errors; for each warning, either fix the arrow or name the runtime link it stands for in its label.
+The first reads every `*.diagram.json` spec: each box's path (and line) must exist, and each arrow between two boxes of code must match an import, unless it is marked `"runtime": true` or names who hands the data over (`"via"`). The second reads every Mermaid flowchart in the documents: each box is mapped to a path (from its label or a `%% id: path` comment) and each arrow between mapped boxes must match an import; it also notes core modules no diagram shows. `diagrams.md` explains every finding. Fix the errors; for each warning, fix the arrow or say what it stands for.
+
+Then look at each SVG. The checks prove the boxes and arrows are true, not that the drawing reads well: run the checklist in `diagrams.md` ("Making a diagram easy to read").
 
 ## What the checkers cannot see
 
@@ -55,7 +58,7 @@ Check these by hand:
 
 - **Claims in prose.** Pick at least five statements about behaviour ("retries three times", "runs only when X") and confirm each in the code.
 - **Numbers.** Re-derive every calculation in worked examples. Check every quoted figure against its source and denominator.
-- **Runtime arrows.** Arrows for HTTP calls, queues, events and injected dependencies have no import behind them; confirm each by finding where the call is made or the handler is registered. Sequence diagrams aren't checked automatically either: walk each step against the traced flow.
+- **Runtime arrows.** Arrows for HTTP calls, queues, events and injected dependencies have no import behind them, and `via` arrows rest on your reading; confirm each by finding where the call is made, the handler is registered or the data is handed over. Sequence diagrams aren't checked automatically either: walk each step against the traced flow.
 - **Invariants.** Rerun the search behind each one.
 - **Commands.** Running commands is not required, but say whether they were run. Don't install heavy dependencies without the user's agreement.
 
@@ -65,7 +68,7 @@ Check these by hand:
 python scripts/build_site.py <output-folder> --repo <path-to-repository>
 ```
 
-It writes `<output-folder>/index.html` and prints what it found: documents, sections, code citations and embedded files, glossary terms, video chapters. Check that the counts make sense (no citations usually means the code references use a different root than `--repo`), then open the page once and look: every diagram drawn (a failing one shows Mermaid's error under it), a code reference opens the right lines, the glossary terms are underlined, and search finds a key term. Diagrams and code colouring load from a CDN when online; offline the page still works, showing diagram source instead.
+It writes `<output-folder>/index.html` and prints what it found: documents, sections, code citations and embedded files, glossary terms, video chapters, drawn diagrams, and whether it added the architecture map. Check that the counts make sense (no citations usually means the code references use a different root than `--repo`; fewer drawn diagrams than SVGs you embedded means an image link is wrong), then open the page once and look: every diagram drawn (a failing Mermaid one shows its error under it), pointing at a box of a drawn diagram lights up its connections and clicking it opens the right code, a code reference opens the right lines, the glossary terms are underlined, and search finds a key term. Drawn diagrams are inline SVG and work offline; Mermaid and code colouring load from a CDN when online, and offline the page shows Mermaid source instead.
 
 ## Quality checklist
 
@@ -75,15 +78,15 @@ Before reporting back, confirm:
 - [ ] Section 0 alone tells a newcomer what the system is, its main parts, and its one key idea.
 - [ ] The spine is shown early, and every component section says where it sits in it.
 - [ ] Every component section has the five beats: question, intuition, idea, code, handoff.
-- [ ] There's a system context diagram and a container or pipeline diagram; every box that stands for code is mapped to its path.
-- [ ] At least one flow is traced step by step with `path:line` for each step.
+- [ ] There's a big-picture diagram drawn with `diagram.py` (lanes as stages, 5–9 boxes, labelled arrows); every box that stands for code has its path.
+- [ ] At least one flow is traced step by step with `path:line` for each step, and its diagram numbers the same steps.
 - [ ] Design decisions have evidence links; unrecorded rationale is marked unknown.
 - [ ] Every number has a source or is labelled illustrative; worked-example arithmetic is correct.
 - [ ] The worked example follows one concrete input through every stage.
 - [ ] Key concepts are tiered and each has a code anchor and something to read.
 - [ ] Every term used is defined at first use or in the glossary.
 - [ ] The study guide's section numbers match the detailed explanation's.
-- [ ] `check_refs.py` and `code_graph.py verify` report no errors, and every warning has been read.
+- [ ] `check_refs.py`, `diagram.py check` and (for Mermaid flowcharts) `code_graph.py verify` report no errors, and every warning has been read.
 - [ ] `index.html` builds, and opening it shows the diagrams drawn and code references opening.
 - [ ] Nothing in the project's own files was changed.
 

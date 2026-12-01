@@ -613,6 +613,120 @@
     });
   };
 
+  // ── drawn diagrams (diagram.py): light up relations, open code ────────
+  function xdRef(path) {
+    if (!path) return null;
+    const { path: file, start } = parseRef(path.replace(/\/$/, ""));
+    if (data.snippets && data.snippets[file]) return start ? `${file}:${start}` : file;
+    return filesUnder(`${file}/`).length ? `${file}/` : null;
+  }
+  function wireXd(svg, { openable = true, onOpen = null } = {}) {
+    const nodes = $$(".xd-node", svg);
+    const edges = $$(".xd-edge", svg);
+    const labels = $$(".xd-label", svg);
+    const relations = new Map();
+    const relate = (a, b, i) => {
+      if (!relations.has(a)) relations.set(a, { edges: new Set(), near: new Set() });
+      relations.get(a).edges.add(i);
+      relations.get(a).near.add(b);
+    };
+    edges.forEach((e) => {
+      relate(e.dataset.from, e.dataset.to, e.dataset.i);
+      relate(e.dataset.to, e.dataset.from, e.dataset.i);
+    });
+    let pinned = null;
+    function show(focus) {
+      // focus: {node} or {edge}; null clears.
+      svg.classList.toggle("xd-focus", Boolean(focus));
+      let lit = new Set();
+      let near = new Set();
+      let centre = null;
+      if (focus && focus.node) {
+        const r = relations.get(focus.node) || { edges: new Set(), near: new Set() };
+        lit = r.edges;
+        near = r.near;
+        centre = focus.node;
+      } else if (focus && focus.edge) {
+        const e = edges.find((x) => x.dataset.i === focus.edge);
+        lit = new Set([focus.edge]);
+        near = new Set(e ? [e.dataset.from, e.dataset.to] : []);
+      }
+      nodes.forEach((n) => {
+        n.classList.toggle("hi", n.dataset.id === centre);
+        n.classList.toggle("near", near.has(n.dataset.id));
+      });
+      edges.forEach((e) => e.classList.toggle("hi", lit.has(e.dataset.i)));
+      labels.forEach((l) => l.classList.toggle("hi", lit.has(l.dataset.i)));
+      if (svg.classList.contains("xd-hover-labels")) declutter(labels.filter((l) => lit.has(l.dataset.i)));
+    }
+    function declutter(shown) {
+      // Labels that only appear on hover were never spread apart: nudge the shown ones down.
+      labels.forEach((l) => l.removeAttribute("transform"));
+      const placed = [];
+      shown
+        .map((l) => ({ l, b: l.getBBox() }))
+        .sort((a, b) => a.b.y - b.b.y)
+        .forEach(({ l, b }) => {
+          let dy = 0;
+          for (const p of placed) {
+            const overlapX = b.x < p.x + p.width && p.x < b.x + b.width;
+            if (overlapX && b.y + dy < p.y + p.height + 3 && p.y < b.y + dy + b.height) dy = p.y + p.height + 3 - b.y;
+          }
+          if (dy) l.setAttribute("transform", `translate(0 ${dy.toFixed(1)})`);
+          placed.push({ x: b.x, y: b.y + dy, width: b.width, height: b.height });
+        });
+    }
+    const hover = (focus) => () => pinned || show(focus);
+    const leave = () => pinned || show(null);
+    nodes.forEach((n) => {
+      const id = n.dataset.id;
+      const ref = openable ? xdRef(n.dataset.path) : null;
+      n.setAttribute("tabindex", "0");
+      n.setAttribute("role", "button");
+      const title = $("text", n) ? $("text", n).textContent : id;
+      n.setAttribute("aria-label", ref ? `${title}: open ${ref}` : `${title}: show its connections`);
+      if (ref) n.classList.add("linked");
+      n.addEventListener("pointerenter", hover({ node: id }));
+      n.addEventListener("pointerleave", leave);
+      n.addEventListener("focus", () => show({ node: id }));
+      n.addEventListener("blur", leave);
+      const activate = (touch) => {
+        if (ref && !(touch && pinned !== id)) {
+          if (onOpen) onOpen();
+          openCode(ref);
+          return;
+        }
+        pinned = pinned === id ? null : id;
+        show(pinned ? { node: id } : null);
+      };
+      n.addEventListener("click", (event) => {
+        event.stopPropagation();
+        activate(event.pointerType === "touch");
+      });
+      n.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          activate(false);
+        }
+      });
+    });
+    [...edges, ...labels].forEach((el) => {
+      el.addEventListener("pointerenter", hover({ edge: el.dataset.i }));
+      el.addEventListener("pointerleave", leave);
+    });
+    svg.addEventListener("click", () => {
+      pinned = null;
+      show(null);
+    });
+  }
+  $$(".xdiagram").forEach((figure) => {
+    const svg = $("svg", figure);
+    if (!svg) return;
+    wireXd(svg);
+    const expand = $(".xd-expand", figure);
+    if (expand) expand.addEventListener("click", () => openLightbox($(".xd-scroll", figure)));
+  });
+
   // ── diagram lightbox: zoom and pan ────────────────────────────────────
   const lightbox = $("#lightbox");
   const stage = $("#lightbox-stage");
@@ -639,6 +753,7 @@
     svgEl.setAttribute("width", original.getBoundingClientRect().width);
     svgEl.setAttribute("height", original.getBoundingClientRect().height);
     stage.append(svgEl);
+    if (svgEl.classList.contains("xd")) wireXd(svgEl, { onOpen: closeLightbox });
     lightbox.hidden = false;
     view = { scale: 1, x: 0, y: 0 };
     requestAnimationFrame(fit);

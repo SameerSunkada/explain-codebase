@@ -219,3 +219,56 @@ def test_main_reports_and_validates(
     assert "3 documents" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         build_site.main([str(docs / "missing")])
+
+
+def test_drawn_diagrams_are_inlined_with_edit_links(project: tuple[Path, Path]) -> None:
+    import diagram
+
+    repo, docs = project
+    spec = diagram.parse_spec(
+        {
+            "title": "Flow",
+            "nodes": [
+                {"id": "small", "title": "Small", "path": "src/small.py:2"},
+                {"id": "pkg", "title": "Package", "path": "src/pkg"},
+            ],
+            "edges": [{"from": "small", "to": "pkg", "label": "calls"}],
+        },
+        "flow",
+    )
+    diagram.write_outputs(spec, docs / "diagrams" / "flow", None, ["svg", "excalidraw", "drawio"])
+    guide = docs / "STUDY_GUIDE.md"
+    guide.write_text(
+        guide.read_text(encoding="utf-8") + "\n![The flow](diagrams/flow.svg)\n", encoding="utf-8"
+    )
+    out = docs / "index.html"
+    counts = build_site.build(docs, repo, out, None, None)
+    page = out.read_text(encoding="utf-8")
+    assert counts["drawn"] == 1
+    assert '<figure class="xdiagram">' in page
+    assert 'href="diagrams/flow.excalidraw" download>Excalidraw</a>' in page
+    assert 'href="diagrams/flow.drawio" download>draw.io</a>' in page
+    assert 'aria-labelledby="study-guide-d1-t study-guide-d1-d"' in page  # ids made unique
+    assert "min-width:" in page  # wide drawings scroll instead of shrinking
+    snippets = site_data(page)["snippets"]
+    assert isinstance(snippets, dict)
+    assert "src/small.py" in snippets and "src/pkg/a.py" in snippets
+
+
+def test_architecture_map_is_drawn_from_imports(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    write(repo, "app/main.py", "from app import service\n")
+    write(repo, "app/service.py", "from app import store, util\n")
+    write(repo, "app/store.py", "from app import util\n")
+    write(repo, "app/util.py", "X = 1\n")
+    docs = tmp_path / "docs"
+    write(docs, "README.md", "# Repo, explained\n")
+    out = docs / "index.html"
+    counts = build_site.build(docs, repo, out, None, None)
+    page = out.read_text(encoding="utf-8")
+    assert counts["map"] == 1
+    assert 'id="doc-architecture-map"' in page
+    assert 'class="xd xd-clean' in page
+    assert build_site.MAP_PLACEHOLDER not in page
+    assert "| [`app/util.py`]" not in page  # the table was rendered
+    assert build_site.build(docs, repo, out, None, None, include_map=False)["map"] == 0
