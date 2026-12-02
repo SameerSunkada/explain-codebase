@@ -7,6 +7,7 @@ usage:
   python code_graph.py summary <repo> [--depth N]
       modules, what depends on what, the core and the orchestrators, import cycles
   python code_graph.py mermaid <repo> [--depth N] [--focus PATH] [--max-nodes N]
+                       [--labels auto|all|none]
       a Mermaid diagram drawn from real imports; arrows name what flows (imported symbols)
   python code_graph.py verify <docs> --repo <repo> [--strict]
       check that the boxes and arrows in the documents' flowcharts match real paths and imports
@@ -57,7 +58,22 @@ MAX_MODULE_SHARE = 0.5
 DEFAULT_MAX_NODES = 12
 MAX_ENTRY_NODES = 2  # entry points shown in an unfocused diagram; the rest is architecture
 MAX_EDGE_LABEL_CHARS = 30  # two names longer than this together get shortened to one
+MAX_LABELLED_EDGES = 20  # past this many arrows, labels make a drawing too wide to read
 CORE_HINTS = 5
+# (at least this many imports, arrow width): coupling you can see before reading labels.
+EDGE_WIDTHS = ((10, "5px"), (4, "3.5px"), (2, "2.5px"))
+# Border colours that read on both light and dark backgrounds (blue, amber, green, purple, red,
+# cyan, pink, lime); groups beyond eight reuse them in order.
+GROUP_COLORS = (
+    "#3b82f6",
+    "#f59e0b",
+    "#10b981",
+    "#a855f7",
+    "#ef4444",
+    "#06b6d4",
+    "#ec4899",
+    "#84cc16",
+)
 
 JS_IMPORT = re.compile(
     r"""(?:\bimport\s+(?:type\s+)?(?P<clause>[\w$*{}\s,]+?)\s+from\s*|\bimport\s*|"""
@@ -86,7 +102,8 @@ NON_EDGE_LINE = re.compile(
     r"^\s*(?:flowchart|graph|subgraph|end\b|classDef|class\s|style\s|linkStyle|click\s|direction\s)"
 )
 LABEL_SPLIT = re.compile(r"<br\s*/?>|[\s,·()\[\]{}\"'`]+")
-NODE_PATH_COMMENT = re.compile(r"^\s*%%\s*([A-Za-z_]\w*)\s*:\s*(\S+?)/?\s*$")
+# "%% n0: src/engine.py" maps box n0 to a path; "%% f2: src/engine.py:120" also to a line.
+NODE_PATH_COMMENT = re.compile(r"^\s*%%\s*([A-Za-z_]\w*)\s*:\s*(\S+?)(?::(\d+)(?:-\d+)?)?/?\s*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,7 +185,7 @@ def python_roots(files: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(roots))
 
 
-def _python_candidates(base: str, dotted: str) -> list[str]:
+def python_candidates(base: str, dotted: str) -> list[str]:
     stem = "/".join(part for part in (base, dotted.replace(".", "/")) if part)
     return [f"{stem}.py", f"{stem}.pyi", f"{stem}/__init__.py"]
 
@@ -196,14 +213,14 @@ def resolve_python(dotted: str, importer: str, index: PythonIndex) -> tuple[str 
     """The module file and the package folder an absolute import names (either may be None)."""
     for base in _bases(importer, index):
         stem = "/".join(p for p in (base, dotted.replace(".", "/")) if p)
-        module = next((c for c in _python_candidates(base, dotted) if c in index.files), None)
+        module = next((c for c in python_candidates(base, dotted) if c in index.files), None)
         package = stem if stem in index.dirs else None
         if module or package:
             return module, package
     return None, None
 
 
-def _relative_base(
+def relative_base(
     importer: str, level: int, module: str | None, index: PythonIndex
 ) -> tuple[str | None, str | None]:
     base = PurePosixPath(importer).parent
@@ -214,7 +231,7 @@ def _relative_base(
         init = f"{base_str}/__init__.py".lstrip("/")
         return (init if init in index.files else None), base_str
     stem = "/".join(p for p in (base_str, module.replace(".", "/")) if p)
-    found = next((c for c in _python_candidates(base_str, module) if c in index.files), None)
+    found = next((c for c in python_candidates(base_str, module) if c in index.files), None)
     return found, (stem if stem in index.dirs else None)
 
 
@@ -236,7 +253,7 @@ def python_imports(path: str, source: str, index: PythonIndex) -> list[Import]:
                     found.append(Import(path, module, (alias.name.rsplit(".", 1)[-1],)))
         elif isinstance(node, ast.ImportFrom):
             if node.level:
-                module, package = _relative_base(path, node.level, node.module, index)
+                module, package = relative_base(path, node.level, node.module, index)
             elif node.module:
                 module, package = resolve_python(node.module, path, index)
             else:
@@ -247,7 +264,7 @@ def python_imports(path: str, source: str, index: PythonIndex) -> list[Import]:
             rest: list[str] = []
             for name in names:
                 sub = (
-                    next((c for c in _python_candidates(package, name) if c in index.files), None)
+                    next((c for c in python_candidates(package, name) if c in index.files), None)
                     if package is not None
                     else None
                 )
@@ -584,12 +601,38 @@ def cycles(mg: ModuleGraph) -> list[list[str]]:
 # ── Output ───────────────────────────────────────────────────────────────────────────────────
 
 
-def summary(repo: Path, graph: Graph, mg: ModuleGraph) -> str:
-    """The dependency structure as Markdown, for the investigation notes."""
+@dataclass(frozen=True, slots=True)
+class ModuleRow:
+    """One module in the summary table."""
+
+    module: str
+    files: int
+    used_by: int
+    uses: int
+    top_names: tuple[str, ...]
+
+
+def module_rows(mg: ModuleGraph) -> list[ModuleRow]:
+    """Every module, most depended-on first, with what is most imported from it."""
     fan_in, fan_out = fan(mg)
     imported: dict[str, Counter[str]] = defaultdict(Counter)
     for e in mg.edges:
         imported[e.target].update(dict.fromkeys(e.names, e.count))
+    return [
+        ModuleRow(
+            m,
+            mg.sizes[m],
+            fan_in[m],
+            fan_out[m],
+            tuple(n for n, _ in imported[m].most_common(3)),
+        )
+        for m in sorted(mg.sizes, key=lambda m: (-fan_in[m], -fan_out[m], m))
+    ]
+
+
+def summary(repo: Path, graph: Graph, mg: ModuleGraph) -> str:
+    """The dependency structure as Markdown, for the investigation notes."""
+    fan_in, fan_out = fan(mg)
     lines = [
         f"# Module map: {repo.name}",
         "",
@@ -602,11 +645,9 @@ def summary(repo: Path, graph: Graph, mg: ModuleGraph) -> str:
         "| Module | Files | Used by | Uses | Most imported from it |",
         "|---|---|---|---|---|",
     ]
-    for module in sorted(mg.sizes, key=lambda m: (-fan_in[m], -fan_out[m], m)):
-        top = ", ".join(f"`{n}`" for n, _ in imported[module].most_common(3)) or "-"
-        lines.append(
-            f"| `{module}` | {mg.sizes[module]} | {fan_in[module]} | {fan_out[module]} | {top} |"
-        )
+    for row in module_rows(mg):
+        top = ", ".join(f"`{n}`" for n in row.top_names) or "-"
+        lines.append(f"| `{row.module}` | {row.files} | {row.used_by} | {row.uses} | {top} |")
     core = [m for m, _ in fan_in.most_common(CORE_HINTS)]
     hubs = [m for m, _ in fan_out.most_common(CORE_HINTS)]
     lines += ["", "**Core** (most depended on): " + (", ".join(f"`{m}`" for m in core) or "none")]
@@ -626,7 +667,7 @@ def summary(repo: Path, graph: Graph, mg: ModuleGraph) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _clean(text: str) -> str:
+def clean_label(text: str) -> str:
     """Text safe inside a quoted Mermaid label."""
     return re.sub(r"[\"|;#<>]", "", text)
 
@@ -651,9 +692,9 @@ def edge_label(edge: Edge) -> str:
     if not edge.names:
         return f"{edge.count} import{'s' if edge.count != 1 else ''}"
     ranked = sorted(edge.names, key=lambda n: n.startswith("_"))  # stable: keeps frequency order
-    shown = [_clean(ranked[0])]
+    shown = [clean_label(ranked[0])]
     if len(ranked) > 1 and len(shown[0]) + len(ranked[1]) <= MAX_EDGE_LABEL_CHARS:
-        shown.append(_clean(ranked[1]))
+        shown.append(clean_label(ranked[1]))
     more = len(ranked) - len(shown)
     return ", ".join(shown) + (f" +{more}" if more else "")
 
@@ -689,36 +730,85 @@ def select_nodes(
     return chosen, set(), len(pool) - len(chosen)
 
 
+def edge_width(count: int) -> str | None:
+    """Stroke width for an arrow carrying ``count`` imports; None keeps Mermaid's default."""
+    for threshold, width in EDGE_WIDTHS:
+        if count >= threshold:
+            return width
+    return None
+
+
+def style_lines(groups: Mapping[str, Sequence[str]], ids: Mapping[str, str]) -> list[str]:
+    """One border colour per top-level folder, so related boxes read as a family.
+
+    Colour goes on borders only: fills would fight the reader's light or dark theme.
+    """
+    lines = []
+    for k, (_group, members) in enumerate(sorted(g for g in groups.items() if g[0])):
+        color = GROUP_COLORS[k % len(GROUP_COLORS)]
+        lines.append(f"    classDef c{k} stroke:{color},stroke-width:2px")
+        lines.append(f"    class {','.join(ids[m] for m in members)} c{k}")
+    return lines
+
+
+def weight_lines(counts: Sequence[int]) -> list[str]:
+    """``linkStyle`` lines that make arrows carrying more imports visibly heavier."""
+    by_width: dict[str, list[int]] = defaultdict(list)
+    for index, count in enumerate(counts):
+        if (width := edge_width(count)) is not None:
+            by_width[width].append(index)
+    return [
+        f"    linkStyle {','.join(str(i) for i in indexes)} stroke-width:{width}"
+        for width, indexes in sorted(by_width.items())
+    ]
+
+
 def mermaid(
     mg: ModuleGraph,
     *,
     focus: str | None = None,
     max_nodes: int = DEFAULT_MAX_NODES,
     commit: str | None = None,
+    labels: bool | None = None,
 ) -> str:
     """A flowchart of the module graph.
 
-    Arrows point from importer to imported and name what flows (the imported symbols).
+    Arrows point from importer to imported and name what flows (the imported symbols); heavier
+    coupling draws a thicker arrow. Boxes show how many files a module holds and how many modules
+    use it, and boxes from the same top-level folder share a border colour. Each box's path is
+    kept in a ``%% id: path`` comment, which the checker and the HTML edition read.
+
+    ``labels`` None means automatic: arrows are labelled unless there are more than
+    ``MAX_LABELLED_EDGES``, where labels would make the drawing too wide to read.
     """
     chosen, centre, hidden = select_nodes(mg, max_nodes, focus)
     kept = set(chosen)
     fan_in, _fan_out = fan(mg)
-    edges = [e for e in mg.edges if e.source in kept and e.target in kept]
+    # A focused view draws the focus's own relations, not those among its neighbours.
+    edges = [
+        e
+        for e in mg.edges
+        if e.source in kept
+        and e.target in kept
+        and (not centre or e.source in centre or e.target in centre)
+    ]
     ids = {m: f"n{i}" for i, m in enumerate(sorted(kept))}
     prefix = common_folder(kept)
+    show_labels = len(edges) <= MAX_LABELLED_EDGES if labels is None else labels
     lines = ["flowchart LR"]
     note = f" at {commit[:12]}" if commit else ""
     lines.append(
         f"    %% drawn by code_graph.py from imports{note}; arrows point from importer to imported"
     )
     if prefix:
-        lines.append(
-            f"    %% labels are relative to {prefix}/; each box's full path is mapped below"
-        )
+        lines.append(f"    %% labels are relative to {prefix}/")
     if hidden:
         lines.append(f"    %% {hidden} less-connected modules left out; use --max-nodes or --focus")
-    if prefix:
-        lines += [f"    %% {ids[m]}: {m}" for m in sorted(kept)]
+    if not show_labels:
+        lines.append(
+            f"    %% {len(edges)} arrows, so they are not labelled; use --focus for a closer view"
+        )
+    lines += [f"    %% {ids[m]}: {m}" for m in sorted(kept)]
 
     def shown(m: str) -> str:
         return m.removeprefix(prefix + "/") if prefix else m
@@ -727,23 +817,21 @@ def mermaid(
     for m in sorted(kept):
         name = shown(m)
         groups[name.split("/")[0] if "/" in name else ""].append(m)
-    # Folder boxes only help when nodes come from more than one top-level folder.
-    use_groups = len([g for g in groups if g]) > 1
-    for g_index, (group, members) in enumerate(sorted(groups.items())):
-        indent = "    "
-        if use_groups and group and len(members) > 1:
-            lines.append(f"    subgraph g{g_index} [{_clean(group)}/]")
-            indent = "        "
-        for m in members:
-            files = mg.sizes.get(m, 0)
-            size = f"<br/>{files} files" if files > 1 else ""
-            # Declared entry points nothing imports get a rounded "stadium" shape.
-            left, right = ('(["', '"])') if m in mg.entries and not fan_in[m] else ('["', '"]')
-            lines.append(f"{indent}{ids[m]}{left}{_clean(shown(m))}{size}{right}")
-        if indent != "    ":
-            lines.append("    end")
+        facts = [f"{mg.sizes[m]} files"] if mg.sizes.get(m, 0) > 1 else []
+        if fan_in[m]:
+            facts.append(f"used by {fan_in[m]}")
+        detail = f"<br/>{', '.join(facts)}" if facts else ""
+        # Declared entry points nothing imports get a rounded "stadium" shape.
+        left, right = ('(["', '"])') if m in mg.entries and not fan_in[m] else ('["', '"]')
+        lines.append(f"    {ids[m]}{left}{clean_label(name)}{detail}{right}")
     for e in edges:
-        lines.append(f'    {ids[e.source]} -- "{edge_label(e)}" --> {ids[e.target]}')
+        arrow = f' -- "{edge_label(e)}" --> ' if show_labels else " --> "
+        lines.append(f"    {ids[e.source]}{arrow}{ids[e.target]}")
+    lines += weight_lines([e.count for e in edges])
+    # Colours only help when boxes come from more than one top-level folder. (Folder frames
+    # were tried: with arrows crossing between folders they double the drawing's height.)
+    if len([g for g in groups if g]) > 1:
+        lines += style_lines(groups, ids)
     if centre & kept and kept - centre:
         lines.append("    classDef focus stroke-width:4px")
         lines.append("    class " + ",".join(ids[m] for m in sorted(centre & kept)) + " focus")
@@ -764,11 +852,14 @@ class Flowchart:
     nodes: Mapping[str, str]
     edges: tuple[tuple[str, str, int], ...]
     paths: Mapping[str, str] = field(default_factory=dict)
+    lines: Mapping[str, int] = field(default_factory=dict)
 
 
 def parse_flowchart(lines: Sequence[str], first_line: int) -> Flowchart | None:
     """Parse a Mermaid flowchart; None for other diagram types."""
-    paths = {m.group(1): m.group(2) for ln in lines if (m := NODE_PATH_COMMENT.match(ln))}
+    comments = [m for ln in lines if (m := NODE_PATH_COMMENT.match(ln))]
+    paths = {m.group(1): m.group(2) for m in comments}
+    node_lines = {m.group(1): int(m.group(3)) for m in comments if m.group(3)}
     body = [ln.split("%%", 1)[0] for ln in lines]
     header = next((ln.strip() for ln in body if ln.strip()), "")
     if not re.match(r"^(flowchart|graph)\b", header):
@@ -794,7 +885,7 @@ def parse_flowchart(lines: Sequence[str], first_line: int) -> Flowchart | None:
                         nodes.setdefault(a, a)
                         nodes.setdefault(b, b)
                         edges.append((a, b, first_line + 1 + offset))
-    return Flowchart(nodes, tuple(edges), paths)
+    return Flowchart(nodes, tuple(edges), paths, node_lines)
 
 
 def label_paths(label: str, repo: Path) -> tuple[str | None, list[str]]:
@@ -813,17 +904,41 @@ def label_paths(label: str, repo: Path) -> tuple[str | None, list[str]]:
     return None, missing
 
 
+def line_in_file(path: Path, line: int) -> bool:
+    """True when ``path`` is a file with at least ``line`` lines."""
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            return line >= 1 and sum(1 for _ in handle) >= line
+    except OSError:
+        return False
+
+
 def covers(prefix: str, path: str) -> bool:
     """True when ``path`` is ``prefix`` or inside it."""
     return path == prefix or path.startswith(prefix.rstrip("/") + "/")
 
 
 def depends(graph: Graph, a: str, b: str) -> bool:
-    """True when some file under ``a`` imports something under ``b``."""
-    return any(
-        covers(a, imp.source) and (covers(b, imp.target) or covers(imp.target, b))
-        for imp in graph.imports
-    )
+    """True when some file under ``a`` imports something under ``b``.
+
+    Importing a Python package runs its ``__init__.py``, so what that file imports (the names a
+    package re-exports) counts too.
+    """
+    reexports: dict[str, set[str]] = defaultdict(set)
+    for imp in graph.imports:
+        if PurePosixPath(imp.source).name == "__init__.py":
+            reexports[imp.source].add(imp.target)
+    frontier = [imp.target for imp in graph.imports if covers(a, imp.source)]
+    seen: set[str] = set()
+    while frontier:
+        target = frontier.pop()
+        if target in seen:
+            continue
+        seen.add(target)
+        if covers(b, target) or covers(target, b):
+            return True
+        frontier += reexports.get(target, ())
+    return False
 
 
 def verify(docs: Path, repo: Path, graph: Graph) -> tuple[list[DiagramFinding], list[str]]:
@@ -850,6 +965,17 @@ def verify(docs: Path, repo: Path, graph: Graph) -> tuple[list[DiagramFinding], 
                 if found:
                     mapped[node_id] = found
                     drawn.add(found)
+                    line_no = chart.lines.get(node_id)
+                    if line_no is not None and not line_in_file(repo / found, line_no):
+                        findings.append(
+                            DiagramFinding(
+                                Severity.ERROR,
+                                path,
+                                block.start,
+                                "bad-node-line",
+                                f"{node_id}: {found} has no line {line_no}",
+                            )
+                        )
                 for word in missing:
                     findings.append(
                         DiagramFinding(
@@ -918,6 +1044,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if name == "mermaid":
             p.add_argument("--focus", help="show this module and its direct neighbours")
             p.add_argument("--max-nodes", type=int, default=DEFAULT_MAX_NODES)
+            p.add_argument(
+                "--labels",
+                choices=("auto", "all", "none"),
+                default="auto",
+                help=f"label arrows (auto: unless there are more than {MAX_LABELLED_EDGES})",
+            )
         p.add_argument("--include-tests", action="store_true", help="count test files too")
         p.add_argument(
             "--exclude", nargs="*", default=[], help="leave out paths under these prefixes"
@@ -956,8 +1088,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "summary":
         sys.stdout.write(summary(repo, graph, mg))
     else:
+        labels = {"auto": None, "all": True, "none": False}[args.labels]
         sys.stdout.write(
-            mermaid(mg, focus=args.focus, max_nodes=args.max_nodes, commit=snapshot(repo))
+            mermaid(
+                mg,
+                focus=args.focus,
+                max_nodes=args.max_nodes,
+                commit=snapshot(repo),
+                labels=labels,
+            )
         )
     return 0
 

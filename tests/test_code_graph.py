@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
 
@@ -288,3 +289,60 @@ def test_main_commands(py_repo: Path, capsys: pytest.CaptureFixture[str]) -> Non
         code_graph.main(["mermaid", str(py_repo), "--focus", "src/app/core", "--depth", "4"]) == 0
     )
     assert "flowchart LR" in capsys.readouterr().out
+
+
+def module_edges(*items: tuple[str, str, int]) -> ModuleGraph:
+    sizes = {m: 2 for a, b, _ in items for m in (a, b)}
+    edges = tuple(Edge(a, b, n, (f"name_{a.replace('/', '_')}",)) for a, b, n in items)
+    return ModuleGraph(1, sizes, edges)
+
+
+def test_mermaid_weights_colours_and_counts() -> None:
+    mg = module_edges(("src/a", "src/b", 1), ("src/a", "lib/c", 4), ("lib/c", "src/b", 12))
+    text = code_graph.mermaid(mg)
+    assert "subgraph" not in text  # folder frames double a drawing's height; colours instead
+    assert "linkStyle 1 stroke-width:3.5px" in text
+    assert "linkStyle 2 stroke-width:5px" in text
+    assert "classDef c0 stroke:#3b82f6" in text and "classDef c1 stroke:#f59e0b" in text
+    assert "used by 2" in text  # src/b is imported by two modules
+    assert "%% n0: lib/c" in text  # every box is mapped, even without a shared folder
+
+
+def test_mermaid_drops_labels_when_crowded_and_focus_keeps_own_arrows() -> None:
+    many = [(f"m{i}", f"m{j}", 1) for i in range(7) for j in range(7) if i < j]
+    crowded = code_graph.mermaid(module_edges(*many), max_nodes=7)
+    assert '-- "' not in crowded and "so they are not labelled" in crowded
+    assert '-- "' in code_graph.mermaid(module_edges(*many), max_nodes=7, labels=True)
+    focused = code_graph.mermaid(module_edges(*many), focus="m3", max_nodes=7)
+    drawn = re.findall(r"(n\d+) (?:-- \"[^\"]*\" )?--> (n\d+)", focused)
+    ids = dict(re.findall(r"%% (n\d+): (\S+)", focused))
+    assert drawn and all("m3" in (ids[a], ids[b]) for a, b in drawn)
+
+
+def test_node_comments_may_carry_a_line(py_repo: Path, tmp_path: Path) -> None:
+    chart = parse_flowchart(["flowchart TD", "    %% f0: src/app/cli.py:2", "    f0 --> f1"], 0)
+    assert chart is not None
+    assert chart.paths == {"f0": "src/app/cli.py"} and chart.lines == {"f0": 2}
+    docs = tmp_path / "docs"
+    write(
+        docs,
+        "DOC.md",
+        """\
+        ```mermaid
+        flowchart TD
+            %% a: src/app/cli.py:400
+            a["CLI"] --> b["src/app/config.py"]
+        ```
+        """,
+    )
+    findings, _notes = code_graph.verify(docs, py_repo, build_graph(py_repo))
+    assert [f.kind for f in findings] == ["bad-node-line"]
+
+
+def test_depends_follows_package_reexports() -> None:
+    graph = Graph(
+        ("a.py", "pkg/__init__.py", "pkg/mod.py"),
+        (Import("a.py", "pkg/__init__.py", ("thing",)), Import("pkg/__init__.py", "pkg/mod.py")),
+    )
+    assert code_graph.depends(graph, "a.py", "pkg/mod.py")
+    assert not code_graph.depends(graph, "pkg/mod.py", "a.py")

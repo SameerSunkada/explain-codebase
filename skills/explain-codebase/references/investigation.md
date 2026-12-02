@@ -58,7 +58,9 @@ If several candidates exist, pick the one through which the most important featu
 
 ## Tracing a flow
 
-For each flow, fill a hop table while reading. It becomes a sequence diagram and a walkthrough:
+For Python, start with the call graph: `scripts/call_graph.py <repo> --list` names the functions that make the most calls (spine candidates), and `--from <path:function> --depth 2` lists what one calls, in order, with the line of each call (`--callers` lists who calls it). It resolves calls statically, so it misses callbacks and dynamic dispatch: treat it as a map of where to read, then read.
+
+For each flow, fill a hop table while reading. It becomes the flow diagram (with the same step numbers) and the walkthrough:
 
 | # | Where (`path:line`) | What happens | Data at this point |
 |---|---|---|---|
